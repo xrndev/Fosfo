@@ -1,0 +1,58 @@
+import "FunnelSans.ttf";
+import "FunnelDisplay.ttf";
+export { Icons } from "icons.slint";
+
+// Fosfo: green night and a single neon green, soft and flat.
+export global Theme {
+    in property <bool> oled;
+    in property <bool> contrast;
+    out property <color> bg: oled || contrast ? #000000 : #06100b;
+    out property <color> clear: oled || contrast ? #00000000 : #06100b00;
+    out property <color> surface: contrast ? #15261d : oled ? #0a1510 : #0e1d15;
+    out property <color> raised: contrast ? #35604a : #1b3527;
+    out property <color> text: contrast ? #ffffff : #e8f6ec;
+    out property <color> muted: contrast ? #dcebe2 : #93ae9e;
+    out property <color> ember: contrast ? #b8ffcf : #93f5b5;
+    out property <color> gold: contrast ? #dcffe8 : #bdfad0;
+    out property <color> on-accent: #052013;
+    out property <brush> accent: root.ember;
+    out property <color> sheet: #11241a;
+    out property <color> dialog: #0e1f16;
+    out property <color> well: #050d09;
+    out property <color> bar: #0e1d15;
+    out property <color> hover: #17301f;
+    out property <color> hover-row: #132a1d;
+    out property <color> knob: #1f4531;
+    out property <color> veil: #0a1811f2;
+    out property <color> note: #06100bd8;
+    out property <color> body: #cfe3d6;
+    out property <color> soft: #c4dacc;
+    out property <color> caption: #b4cbbd;
+    out property <color> faint: #a9c2b3;
+    // One colour per profile.
+    out property <[color]> people: [#93f5b5, #8fd6ff, #f3e58a, #ffb3c7, #c9b8ff, #ffc48f];
+    out property <string> font: "Funnel Sans";
+    // Large titles and brand name.
+    out property <string> display: "Funnel Display";
+    // Controlled with a remote: the movements are shorter.
+    in property <bool> brisk;
+    out property <duration> quick: brisk ? 110ms : 140ms;
+    out property <duration> smooth: brisk ? 190ms : 300ms;
+    // Height of the menu's shadow over the cover. The shadows are repeated in `images::shaded`.
+    out property <length> menu-shade: self.top * 1.5;
+    out property <length> nav: 0px;
+    out property <length> top: 80px;
+    out property <length> home-top: 0px;
+    out property <length> tabs: 84px;
+    out property <length> tabs-wide: 58px;
+    out property <length> card-radius: 8px;
+    out property <length> touch-radius: 8px;
+    out property <length> gutter: 52px;
+    out property <length> card-w: 152px;
+    out property <length> card-h: 228px;
+    out property <length> gap: 16px;
+}
+
+export global Motion {
+    out property <easing> ease: cubic-bezier(0.16, 0.84, 0.3, 1);
+}

@@ -1,0 +1,540 @@
+import { ListView } from "std-widgets.slint";
+import { Theme, Icons } from "theme.slint";
+import { Icon, Button, RoundButton, Chip, Badge, Flags, Field, Spinner, Faces, Avatar, Still } from "widgets.slint";
+import { Rails } from "rails.slint";
+import { Screen } from "screen.slint";
+import { Page, Poster, Ui, Catalog, Details, Sources, Config, Lists, Browse, Services, Pin, Account, CardMenu, Source, SettingRow, Downloads, Pair, Report, Welcome, Choose, Room, Summary, RemotePad, Market, Import } from "backend.slint";
+
+export component BrowsePage inherits Screen {
+    spoken: (root.zone == 0 || Browse.grid.length == 0) && Browse.chips.length > 0 ? Browse.chips[root.chip] : rails.spoken;
+    // 0 filters, 1 grid
+    property <int> zone: 1; property <int> chip;
+    property <bool> reset: Browse.reset;
+    changed reset => { Browse.row = 0; Browse.col = 0; }
+    key(t) => {
+        if (zone == 0 || Browse.grid.length == 0) {
+            if (t == Key.LeftArrow) { if (chip == 0) { Ui.nav = true; } else { chip -= 1; } return true; }
+            if (t == Key.RightArrow) { chip = max(0, min(Browse.chips.length - 1, chip + 1)); return true; }
+            if (t == Key.DownArrow) { zone = 1; return true; }
+            if (t == Key.UpArrow) { zone = 0; return true; }
+            if (t == Key.Return) { if (Browse.chips.length > 0) { zone = 0; Browse.pick(chip); } return true; }
+            return false;
+        }
+        return rails.key(t);
+    }
+    Text { x: Theme.gutter; y: 30px; width: parent.width - 2 * Theme.gutter; text: Browse.title; color: Theme.text; font-size: 32px; font-weight: 800; overflow: elide; }
+    HorizontalLayout {
+        x: Theme.gutter; y: 86px; spacing: 10px; alignment: start;
+        for c[i] in Browse.chips: Chip { text: c; active: true; focused: (root.zone == 0 || Browse.grid.length == 0) && root.chip == i && !Ui.nav; clicked => { root.zone = 0; root.chip = i; Browse.pick(i); } }
+    }
+    rails := Rails {
+        y: 140px; height: parent.height - self.y; grid: true; page: Page.browse; rails: Browse.grid; sel-row <=> Browse.row; sel-col <=> Browse.col;
+        active: !Ui.nav && root.zone == 1; leave-up => { root.zone = Browse.chips.length > 0 ? 0 : 1; }
+    }
+    if Browse.loading && Browse.grid.length == 0: Spinner { }
+    if !Browse.loading && Browse.grid.length == 0: Text { text: @tr("No results"); color: Theme.muted; font-size: 18px; }
+}
+
+export component SearchPage inherits Screen {
+    spoken: rails.spoken;
+    property <string> heard: Catalog.heard;
+    changed heard => { take-heard(); }
+    function take-heard() { if (Catalog.heard != "") { field.text = Catalog.heard; Catalog.heard = ""; root.grab(); } }
+    grab-on-open: false;
+    property <bool> typing: field.active;
+    property <int> sel-row; property <int> sel-col;
+    key(t) => {
+        if (root.at-mic) {
+            if (t == Key.Return) { Ui.listen(); return true; }
+            root.at-mic = false;
+            if (t == Key.DownArrow || t == Key.LeftArrow || t == Key.RightArrow) { field.take(); return true; }
+            return false;
+        }
+        return rails.key(t);
+    }
+    init => { field.take(); take-heard(); }
+    entered => { field.take(); }
+    if Ui.can-listen: RoundButton { x: field.x + field.width + 12px; y: 37px; icon: Icons.mic; label: @tr("Search by voice"); focused: root.at-mic; clicked => { Ui.listen(); } }
+    // On a TV, up from the field leads to the microphone.
+    property <bool> at-mic;
+    field := Field {
+        x: Theme.gutter; y: 36px; width: min(720px, parent.width - 2 * Theme.gutter - (Ui.can-listen ? 60px : 0px));
+        placeholder: @tr("Title, actor, director or genre");
+        text: Catalog.query;
+        edited(t) => { root.sel-row = 0; root.sel-col = 0; Catalog.find(t); }
+        accepted(t) => { Catalog.find(t); if (Catalog.search.length > 0) { root.grab(); } }
+        leave(down) => { if (down && Catalog.search.length > 0) { root.grab(); } else if (!down) { if (Ui.can-listen) { root.at-mic = true; root.grab(); } else { Ui.back(); } } }
+    }
+    rails := Rails {
+        y: 112px; height: parent.height - self.y; page: Page.search; rails: Catalog.search; sel-row <=> root.sel-row; sel-col <=> root.sel-col;
+        active: !Ui.nav && !root.typing;
+        leave-up => { field.take(); }
+    }
+    if Catalog.loading && Catalog.search.length == 0 && Catalog.query != "": Spinner { x: (parent.width - self.width) / 2; y: 240px; }
+    if !Catalog.loading && Catalog.search.length == 0 && Catalog.query != "": Text { y: 240px; text: @tr("No results"); color: Theme.muted; font-size: 18px; }
+}
+
+export component LibraryPage inherits Screen {
+    // The focus is on the buttons at the top.
+    property <bool> head;
+    property <int> tool;
+    property <[string]> tools: [@tr("Calendar"), @tr("What shall we watch?"), @tr("Your year"), @tr("My lists")];
+    function press(i: int) { if (i == 0) { Ui.enter(Page.calendar); } else if (i == 1) { Choose.show(); } else if (i == 2) { Summary.show(0); } else { Lists.administer(); } }
+    spoken: root.head || Catalog.library.length == 0 ? root.tools[root.tool] : rails.spoken;
+    property <int> sel-row; property <int> sel-col;
+    key(t) => {
+        if (head || Catalog.library.length == 0) {
+            if (t == Key.Return) { press(root.tool); return true; }
+            if (t == Key.LeftArrow && root.tool > 0) { root.tool -= 1; return true; }
+            if (t == Key.RightArrow && root.tool < 3) { root.tool += 1; return true; }
+            if (t == Key.DownArrow) { head = Catalog.library.length == 0; return true; }
+            if (t == Key.LeftArrow) { Ui.nav = true; return true; }
+            return t == Key.UpArrow || t == Key.RightArrow;
+        }
+        if (t == Key.Delete && Catalog.library.length > 0) { Catalog.remove(root.sel-row, root.sel-col); return true; }
+        return rails.key(t);
+    }
+    Text { x: Theme.gutter; y: 36px; text: @tr("Library"); color: Theme.text; font-size: 34px; font-weight: 800; }
+    rails := Rails { y: 100px; height: parent.height - self.y; page: Page.library; rails: Catalog.library; sel-row <=> root.sel-row; sel-col <=> root.sel-col; active: !Ui.nav && !root.head; leave-up => { root.head = true; } }
+    HorizontalLayout {
+        x: parent.width - self.width - Theme.gutter; y: 34px; width: self.preferred-width; height: 46px; spacing: 10px;
+        // With a narrow window only the icons fit.
+        property <bool> tight: root.width < 1010px;
+        for name[i] in root.tools: Button { icon: i == 0 ? Icons.calendar : i == 1 ? Icons.together : i == 2 ? Icons.chart : Icons.library; text: name; focused: (root.head || Catalog.library.length == 0) && root.tool == i && !Ui.nav; clicked => { root.press(i); } }
+    }
+    if Catalog.library.length == 0: Text { width: 60%; text: @tr("What you save and what you leave half-watched will appear here."); color: Theme.muted; font-size: 18px; horizontal-alignment: center; wrap: word-wrap; }
+}
+
+export component CalendarPage inherits Screen {
+    property <int> sel-row; property <int> sel-col;
+    spoken: rails.spoken;
+    key(t) => { return rails.key(t); }
+    Text { x: Theme.gutter; y: 36px; text: @tr("Calendar"); color: Theme.text; font-size: 34px; font-weight: 800; }
+    rails := Rails { y: 100px; height: parent.height - self.y; page: Page.calendar; rails: Catalog.calendar; sel-row <=> root.sel-row; sel-col <=> root.sel-col; active: !Ui.nav; }
+    if Catalog.calendar-loading && Catalog.calendar.length == 0: Spinner { }
+    if !Catalog.calendar-loading && Catalog.calendar.length == 0: Text { width: 60%; text: @tr("None of your series has announced episodes. The ones you save or start will appear here."); color: Theme.muted; font-size: 18px; horizontal-alignment: center; wrap: word-wrap; }
+}
+
+export component DetailsPage inherits Screen {
+    spoken: root.zone == 0 ? (root.button == 0 ? Details.item.title + ". " + Details.item.resume : root.button == 1 ? @tr("Choose source") : Details.item.in-library ? @tr("In your library") : @tr("Save"))
+        : root.zone == 1 ? (root.action < root.first ? @tr("Cast") : Details.actions[root.action - root.first].name)
+        : root.zone == 2 ? Details.cast[root.face].name + ", " + Details.cast[root.face].role
+        : root.zone == 3 ? (Details.seasons[root.chip] == 0 ? @tr("Specials") : @tr("Season {}", Details.seasons[root.chip]))
+        : root.mark ? @tr("episode" => "Mark as watched") : Details.episodes[root.pick].number + ". " + Details.episodes[root.pick].title;
+    // Area with the focus: 0 buttons, 1 actions, 2 cast, 3 seasons, 4 episodes
+    property <int> zone; property <int> face;
+    // In a series the cast takes room from the episodes: if there is none to spare, it opens with its button.
+    property <bool> room: !Details.item.series || root.low || root.height >= 880px;
+    property <bool> unfolded;
+    property <bool> faces: Details.cast.length > 0 && (root.room || root.unfolded);
+    property <bool> foldable: Details.cast.length > 0 && !root.room;
+    property <length> faces-h: root.faces ? 178px : 0px;
+    // The cast button goes before the others.
+    property <int> first: root.foldable ? 1 : 0;
+    property <int> chips: Details.actions.length + root.first;
+    function step(by: int) {
+        root.mark = false;
+        root.zone = max(0, root.zone + by);
+        if (root.zone == 2 && !root.faces) { root.zone += by; }
+        if (root.zone > 2 && Details.episodes.length == 0) { root.zone = root.faces ? 2 : 1; }
+    }
+    function act(i: int) { if (root.foldable && i == 0) { root.unfolded = !root.unfolded; } else if (i < root.chips) { Details.action(Details.actions[i - root.first].id); } } property <int> action; property <bool> mark; property <int> button; property <int> pick; property <int> chip;
+    property <length> row-h: 92px;
+    // Phone in landscape: the details do not fit with the episodes, so everything scrolls together.
+    property <bool> low: root.height < 480px;
+    function follow() {
+        if (!root.low) { return; }
+        sheet.content-y = root.zone < 2 ? 0px : min(0px, max(root.height - sheet.content-height, root.zone == 2 ? 12px - root.below + root.faces-h : root.zone == 3 ? 12px - root.below : (root.height - root.row-h) / 2 - root.below - 50px - root.pick * root.row-h));
+    }
+    changed zone => { follow(); }
+    changed pick => { follow(); }
+    function reveal() {
+        if (root.low) { return; }
+        list.content-y = min(0px, max(-root.pick * root.row-h + (list.visible-height - root.row-h) / 2, list.visible-height - Details.episodes.length * root.row-h));
+    }
+    function season(by: int) {
+        root.chip = max(0, min(Details.seasons.length - 1, root.chip + by)); root.pick = 0;
+        Details.select-season(Details.seasons[root.chip]);
+    }
+    key(t) => {
+        if (t == Key.LeftArrow) {
+            if (zone == 0 && button > 0) { button -= 1; } else if (zone == 1 && action > 0) { action -= 1; } else if (zone == 2 && face > 0) { face -= 1; } else if (zone == 3 && chip > 0) { season(-1); } else if (zone == 4 && mark) { mark = false; } else { Ui.nav = true; }
+            return true;
+        }
+        if (t == Key.RightArrow) { if (zone == 0) { button = min(2, button + 1); } else if (zone == 1) { action = max(0, min(root.chips - 1, action + 1)); } else if (zone == 2) { face = min(Details.cast.length - 1, face + 1); } else if (zone == 3) { season(1); } else { mark = true; } return true; }
+        if (t == Key.DownArrow) {
+            if (zone == 4) { pick = min(Details.episodes.length - 1, pick + 1); reveal(); } else { step(1); }
+            return true;
+        }
+        if (t == Key.UpArrow) { if (zone == 4 && pick > 0) { pick -= 1; reveal(); } else if (zone > 0) { step(-1); } return true; }
+        if (t == Key.Return) {
+            if (zone == 0) { if (button == 0) { Details.play(); } else if (button == 1) { Details.sources(); } else { Details.save(); } } else if (zone == 1) { act(action); } else if (zone == 2) { Details.person(face); } else if (zone == 4) { if (mark) { Details.mark(pick); } else { Details.episode(pick); } }
+            return true;
+        }
+        return false;
+    }
+    Rectangle {
+        x: parent.width - self.width; y: 0; width: 72%; height: min(parent.height, 620px); clip: true;
+        Image { width: 100%; height: 100%; source: Details.item.image; image-fit: cover; opacity: 0.6; }
+        Rectangle { background: @linear-gradient(90deg, Theme.bg 0%, Theme.clear 70%); }
+        Rectangle { background: @linear-gradient(0deg, Theme.bg 0%, Theme.clear 70%); }
+    }
+    // The seasons go below the details, whatever their height.
+    property <length> below: max(info.y + info.preferred-height + 22px + root.faces-h, root.low ? 0px : min(400px, root.height * 0.49));
+    sheet := Flickable {
+    content-width: self.width; interactive: root.low;
+    content-height: root.low && Details.item.series ? root.below + 62px + Details.episodes.length * root.row-h : root.low ? max(self.height, root.below) : self.height;
+    info := VerticalLayout {
+        x: Theme.gutter; y: root.height < 700px ? 24px : 56px; width: min(680px, root.width - 2 * Theme.gutter); height: self.preferred-height; spacing: 14px;
+        Text { text: Details.item.title; color: Theme.text; font-size: root.height < 700px ? 34px : 46px; font-weight: 800; wrap: word-wrap; }
+        HorizontalLayout {
+            spacing: 16px; alignment: start;
+            if Details.item.rating != "": Text { text: "IMDb ★ " + Details.item.rating; color: Theme.gold; font-size: 15px; font-weight: 700; }
+            if Details.item.year != "": Text { text: Details.item.year; color: Theme.text; font-size: 15px; }
+            if Details.item.runtime != "": Text { text: Details.item.runtime; color: Theme.text; font-size: 15px; }
+            Text { text: Details.item.genres; color: Theme.muted; font-size: 15px; }
+        }
+        Text { text: Details.item.description; color: Theme.body; font-size: 16px; wrap: word-wrap; overflow: elide; max-height: root.low ? 64px : Details.item.series ? 88px : 200px; }
+        if Details.item.cast != "" && !Details.item.series && Details.cast.length == 0: Text { text: Details.item.cast; color: Theme.muted; font-size: 14px; wrap: word-wrap; }
+        HorizontalLayout {
+            spacing: 14px; alignment: start; padding-top: 6px;
+            Button { primary: true; icon: Icons.play; text: Details.item.resume; focused: root.zone == 0 && root.button == 0 && !Ui.nav; clicked => { Details.play(); } }
+            Button { icon: Icons.list; text: @tr("Choose source"); focused: root.zone == 0 && root.button == 1 && !Ui.nav; clicked => { Details.sources(); } }
+            Button {
+                icon: Details.item.in-library ? Icons.check : Icons.plus; text: Details.item.in-library ? @tr("In your library") : @tr("Save");
+                focused: root.zone == 0 && root.button == 2 && !Ui.nav; clicked => { Details.save(); }
+            }
+        }
+        HorizontalLayout {
+            spacing: 10px; alignment: start;
+            if root.foldable: Chip { text: @tr("Cast"); active: root.unfolded; focused: root.zone == 1 && root.action == 0 && !Ui.nav; clicked => { root.zone = 1; root.action = 0; root.unfolded = !root.unfolded; } }
+            for a[i] in Details.actions: Chip { text: a.name; active: a.active; focused: root.zone == 1 && root.action == i + root.first && !Ui.nav; clicked => { root.zone = 1; root.action = i + root.first; Details.action(a.id); } }
+        }
+    }
+    if root.faces: Text { x: Theme.gutter; y: info.y + info.preferred-height + 20px; text: @tr("Cast"); color: Theme.text; font-size: 18px; font-weight: 700; }
+    if root.faces: Faces { x: Theme.gutter - 12px; y: info.y + info.preferred-height + 52px; width: root.width - Theme.gutter; faces: Details.cast; pick: root.zone == 2 && !Ui.nav ? root.face : -1; chosen(i) => { root.zone = 2; root.face = i; Details.person(i); } }
+    if Details.loading: Spinner { x: Theme.gutter; y: root.below + 20px; }
+    if Details.item.series: HorizontalLayout {
+        x: Theme.gutter - max(0, root.chip - 6) * 130px; y: root.below; spacing: 10px; width: self.preferred-width;
+        for s[i] in Details.seasons: Chip {
+            text: s == 0 ? @tr("Specials") : @tr("Season {}", s); active: s == Details.season; focused: root.zone == 3 && root.chip == i && !Ui.nav;
+            clicked => { root.chip = i; root.pick = 0; Details.select-season(s); }
+        }
+    }
+    list := ListView {
+        x: Theme.gutter - 12px; y: root.below + 50px; width: parent.width - 2 * Theme.gutter + 24px; height: root.low ? max(1px, Details.episodes.length * root.row-h) : root.height - self.y - 12px;
+        visible: Details.item.series;
+        for e[i] in Details.episodes: Rectangle {
+            height: root.row-h;
+            // On a low screen the list is whole, and only what is in view needs its picture.
+            property <bool> near: !root.low || (self.y + list.y + sheet.content-y > -root.row-h && self.y + list.y + sheet.content-y < root.height + root.row-h);
+            init => { if (self.near) { Details.still(i); } }
+            changed near => { if (self.near) { Details.still(i); } }
+            Rectangle {
+                y: 4px; height: parent.height - 8px; border-radius: 14px;
+                background: root.zone == 4 && root.pick == i && !Ui.nav ? Theme.raised : et.has-hover || et2.has-hover ? Theme.surface : transparent;
+                Rectangle { x: 0; width: 4px; height: 46px; border-radius: 2px; background: Theme.accent; visible: root.zone == 4 && root.pick == i && !Ui.nav; }
+                Still { x: 14px; width: 124px; height: 70px; episode: e; }
+                Text { x: 156px; y: 14px; width: parent.width - 320px; text: e.title; color: e.watched ? Theme.muted : Theme.text; font-size: 16px; font-weight: 700; overflow: elide; }
+                Text { x: 156px; y: 38px; width: parent.width - 320px; height: 38px; text: e.overview; color: Theme.muted; font-size: 13px; wrap: word-wrap; overflow: elide; }
+                Text { x: parent.width - self.width - 72px; text: e.date; color: Theme.muted; font-size: 13px; }
+                et := TouchArea { mouse-cursor: pointer; clicked => { root.zone = 4; root.pick = i; root.mark = false; Details.episode(i); } }
+                Rectangle {
+                    x: parent.width - 56px; width: 40px; height: 40px; border-radius: 20px;
+                    accessible-role: AccessibleRole.button; accessible-label: @tr("episode" => "Mark as watched"); accessible-action-default => { Details.mark(i); }
+                    background: e.watched ? Theme.ember.with-alpha(0.22) : et2.has-hover ? #ffffff26 : #ffffff10;
+                    border-width: root.zone == 4 && root.pick == i && root.mark && !Ui.nav ? 2px : 0px; border-color: Theme.ember;
+                    Icon { path: Icons.check; width: 18px; tint: e.watched ? Theme.gold : Theme.muted; }
+                    et2 := TouchArea { mouse-cursor: pointer; clicked => { root.zone = 4; root.pick = i; Details.mark(i); } }
+                }
+            }
+        }
+    }
+    }
+}
+
+export component SourcesPage inherits Screen {
+    spoken: root.zone == 0 ? (root.chip == 0 ? @tr("Audio: {}", Sources.language) : root.chip == 1 ? @tr("Up to {}", Sources.resolution) : root.chip == 2 ? @tr("Cached only") : @tr("Origin: {}", Sources.origin)) : Sources.items[root.pick].resolution + " " + Sources.items[root.pick].size + " " + Sources.items[root.pick].debrid + ". " + Sources.items[root.pick].title;
+    property <int> zone: 1; property <int> chip; property <int> pick;
+    property <length> row-h: 96px;
+    property <int> count: Sources.items.length;
+    changed count => { if (pick >= count) { pick = max(0, count - 1); } }
+    function reveal() {
+        list.content-y = min(0px, max(-root.pick * root.row-h + (list.visible-height - root.row-h) / 2, list.visible-height - Sources.items.length * root.row-h));
+    }
+    function press() { if (chip == 0) { Sources.cycle-language(); } else if (chip == 1) { Sources.cycle-resolution(); } else if (chip == 2) { Sources.toggle-cached(); } else { Sources.cycle-origin(); } }
+    key(t) => {
+        Sources.hold();
+        if (t == Key.LeftArrow) { if (zone == 0 && chip > 0) { chip -= 1; } else { Ui.nav = true; } return true; }
+        if (t == Key.RightArrow) { if (zone == 0) { chip = min(3, chip + 1); } return true; }
+        if (t == Key.UpArrow) { if (zone == 1 && pick > 0) { pick -= 1; reveal(); } else { zone = 0; } return true; }
+        if (t == Key.DownArrow) { if (zone == 0) { zone = 1; } else { pick = max(0, min(count - 1, pick + 1)); reveal(); } return true; }
+        if (t == Key.Return) { if (zone == 0) { press(); } else if (count > 0) { Sources.play(pick); } return true; }
+        if (t == "d" && zone == 1 && count > 0) { Sources.download(pick); return true; }
+        return false;
+    }
+    Text { x: Theme.gutter; y: 34px; width: parent.width - 2 * Theme.gutter; text: Sources.title; color: Theme.text; font-size: 30px; font-weight: 800; overflow: elide; }
+    Text { x: Theme.gutter; y: 78px; text: @tr("{} sources", Sources.items.length) + (Sources.hidden > 0 ? "  ·  " + @tr("{} hidden by the filters", Sources.hidden) : "") + (Sources.need-debrid > 0 ? "  ·  " + @tr("{} need debrid", Sources.need-debrid) : ""); color: Theme.muted; font-size: 14px; }
+    HorizontalLayout {
+        x: Theme.gutter; y: 110px; spacing: 10px; alignment: start;
+        Chip { text: @tr("Audio: {}", Sources.language); active: true; focused: root.zone == 0 && root.chip == 0 && !Ui.nav; clicked => { Sources.cycle-language(); } }
+        Chip { text: @tr("Up to {}", Sources.resolution); active: true; focused: root.zone == 0 && root.chip == 1 && !Ui.nav; clicked => { Sources.cycle-resolution(); } }
+        Chip { text: @tr("Cached only"); active: Sources.cached-only; focused: root.zone == 0 && root.chip == 2 && !Ui.nav; clicked => { Sources.toggle-cached(); } }
+        Chip { text: @tr("Origin: {}", Sources.origin); active: true; focused: root.zone == 0 && root.chip == 3 && !Ui.nav; clicked => { Sources.cycle-origin(); } }
+    }
+    list := ListView {
+        x: Theme.gutter - 8px; y: 164px; width: parent.width - 2 * Theme.gutter + 16px; height: parent.height - self.y - 12px;
+        for s[i] in Sources.items: Rectangle {
+            height: root.row-h;
+            Rectangle {
+                y: 5px; height: parent.height - 10px; border-radius: 16px;
+                property <bool> on: root.zone == 1 && root.pick == i && !Ui.nav;
+                background: on ? Theme.raised : st.has-hover ? Theme.hover-row : Theme.surface;
+                border-width: on ? 2px : 0px; border-color: Theme.ember;
+                Text { x: 18px; y: 14px; width: 74px; text: s.resolution; color: Theme.gold; font-size: 19px; font-weight: 800; }
+                Text { x: 18px; y: 46px; width: 74px; text: s.size; color: Theme.muted; font-size: 13px; }
+                service := Text { x: 104px; y: 14px; text: s.debrid; color: s.cached == 1 ? Theme.gold : s.cached == 2 ? Theme.ember : Theme.muted; font-size: 15px; font-weight: 700; }
+                Text { x: 104px + (s.debrid == "" ? 0px : service.preferred-width + 10px); y: 14px; width: parent.width - self.x - 270px; text: s.title; color: Theme.text; font-size: 15px; font-weight: 600; overflow: elide; }
+                // If not all the labels fit, they are cut before the origin.
+                Rectangle { x: 104px; y: 46px; width: max(0px, where.x - self.x - 14px); height: 26px; clip: true; HorizontalLayout { x: 0; y: 0; width: self.preferred-width; spacing: 7px; Flags { audio: s.audio; subs: s.subs; } Rectangle { width: s.audio.length + s.subs.length > 0 ? 2px : 0px; } for t in s.tags: Badge { tag: t; } } }
+                Text { x: parent.width - self.width - 72px; y: 14px; width: min(self.preferred-width, 190px); text: s.origin; color: Theme.text; font-size: 14px; font-weight: 700; overflow: elide; }
+                where := HorizontalLayout {
+                    x: parent.width - self.width - 72px; y: 46px; width: self.preferred-width; height: 24px; spacing: 8px;
+                    Text { text: s.tracker; color: Theme.muted; font-size: 13px; vertical-alignment: center; }
+                    Text { text: s.seeders; color: Theme.muted; font-size: 13px; vertical-alignment: center; }
+                    if s.cached == 1: Icon { path: Icons.bolt; width: 18px; tint: Theme.gold; }
+                }
+                st := TouchArea { mouse-cursor: pointer; clicked => { root.zone = 1; root.pick = i; Sources.play(i); } }
+                RoundButton { x: parent.width - 58px; width: 42px; icon: Icons.download; label: @tr("Download"); clicked => { root.pick = i; Sources.download(i); } }
+            }
+        }
+    }
+    if Sources.loading && root.count == 0: Spinner { }
+    if !Sources.loading && root.count == 0: VerticalLayout {
+        y: 160px; height: parent.height - 200px; alignment: center; spacing: 18px; width: 60%;
+        Text { text: @tr("No sources match these filters"); color: Theme.text; font-size: 20px; font-weight: 700; horizontal-alignment: center; }
+        Text { text: @tr("Add source addons or plugins, or change the filters above."); color: Theme.muted; font-size: 15px; horizontal-alignment: center; wrap: word-wrap; }
+        HorizontalLayout { alignment: center; Button { text: @tr("Go to Addons"); icon: Icons.addons; clicked => { Ui.go(Page.addons); } } }
+    }
+}
+
+export component AddonsPage inherits Screen {
+    spoken: root.shop ? @tr("Recommended") : Config.addons[root.pick].name + ": " + (root.removing ? @tr("Remove") : Config.addons[root.pick].enabled ? @tr("On") : @tr("Off"));
+    // The focus is on "Recommended".
+    property <bool> shop;
+    property <int> pick; property <bool> removing;
+    property <length> row-h: 84px;
+    key(t) => {
+        if (root.shop) {
+            if (t == Key.LeftArrow) { Ui.nav = true; return true; }
+            if (t == Key.UpArrow) { root.shop = false; field.take(); return true; }
+            if (t == Key.DownArrow) { root.shop = Config.addons.length == 0; return true; }
+            if (t == Key.Return) { Market.show(); return true; }
+            return false;
+        }
+        if (t == Key.LeftArrow) { if (removing) { removing = false; } else { Ui.nav = true; } return true; }
+        if (t == Key.RightArrow) { removing = true; return true; }
+        if (t == Key.UpArrow) { if (pick == 0) { root.shop = true; } else { pick -= 1; reveal(); } return true; }
+        if (t == Key.DownArrow) { pick = max(0, min(Config.addons.length - 1, pick + 1)); reveal(); return true; }
+        if (t == Key.Return && Config.addons.length > 0) { if (removing) { Config.remove-addon(pick); removing = false; pick = max(0, pick - 1); } else { Config.toggle-addon(pick); } return true; }
+        return false;
+    }
+    function reveal() {
+        list.content-y = min(0px, max(-root.pick * root.row-h + (list.visible-height - root.row-h) / 2, list.visible-height - Config.addons.length * root.row-h));
+    }
+    Text { x: Theme.gutter; y: 36px; text: @tr("Addons and plugins"); color: Theme.text; font-size: 34px; font-weight: 800; }
+    Text { x: Theme.gutter; y: 86px; width: parent.width - 2 * Theme.gutter; text: @tr("Works with Stremio add-ons, plugin repositories and M3U lists. Only install ones you trust."); color: Theme.muted; font-size: 15px; overflow: elide; }
+    field := Field {
+        x: Theme.gutter; y: 124px; width: parent.width - 2 * Theme.gutter - 330px;
+        placeholder: @tr("Paste the address of the add-on or M3U list");
+        accepted(t) => { Config.add-addon(t); }
+        leave(down) => { if (down) { root.shop = true; root.grab(); } else { Ui.back(); } }
+    }
+    Button { x: parent.width - Theme.gutter - 314px; y: 126px; width: 170px; focused: root.shop && !Ui.nav && !field.active; icon: Icons.addons; text: @tr("Recommended"); clicked => { Market.show(); } }
+    Button { x: parent.width - Theme.gutter - 134px; y: 126px; width: 134px; primary: true; text: Config.busy ? "…" : field.text == "" ? @tr("Paste") : @tr("Add"); clicked => { if (field.text == "") { field.paste(); } if (field.text != "") { Config.add-addon(field.text); } } }
+    list := ListView {
+        x: Theme.gutter - 8px; y: 194px; width: parent.width - 2 * Theme.gutter + 16px; height: parent.height - self.y - 12px;
+        for a[i] in Config.addons: Rectangle {
+            height: root.row-h;
+            Rectangle {
+                y: 5px; height: parent.height - 10px; border-radius: 16px; background: Theme.surface;
+                property <bool> on: root.pick == i && !root.shop && !Ui.nav && !field.active;
+                border-width: on && !root.removing ? 2px : 0px; border-color: Theme.ember;
+                Text { x: 20px; y: 14px; width: parent.width - 280px; text: a.name; color: a.enabled ? Theme.text : Theme.muted; font-size: 16px; font-weight: 700; overflow: elide; }
+                Text { x: 20px; y: 40px; width: parent.width - 280px; text: a.detail; color: Theme.muted; font-size: 13px; overflow: elide; }
+                TouchArea { mouse-cursor: pointer; clicked => { root.pick = i; Config.toggle-addon(i); } }
+                HorizontalLayout {
+                    x: parent.width - self.width - 16px; y: (parent.height - 36px) / 2; width: self.preferred-width; height: 36px; spacing: 10px;
+                    Chip { text: a.enabled ? @tr("On") : @tr("Off"); active: a.enabled; clicked => { Config.toggle-addon(i); } }
+                    Chip { text: @tr("Remove"); focused: on && root.removing; clicked => { Config.remove-addon(i); } }
+                }
+            }
+        }
+    }
+}
+
+export component SettingsPage inherits Screen {
+    spoken: Config.settings[root.pick].label + ": " + Config.settings[root.pick].value;
+    property <int> pick: 1; property <int> editing: -1;
+    property <length> row-h: 70px;
+    function step(by: int) {
+        root.pick = max(1, min(Config.settings.length - 1, root.pick + by));
+        // Group headings are not selected.
+        if (Config.settings[root.pick].kind == 2) { root.pick = max(1, min(Config.settings.length - 1, root.pick + by)); }
+        list.content-y = min(0px, max(-root.pick * root.row-h + (list.visible-height - root.row-h) / 2, list.visible-height - Config.settings.length * root.row-h));
+    }
+    key(t) => {
+        if (t == Key.UpArrow) { step(-1); return true; }
+        if (t == Key.DownArrow) { step(1); return true; }
+        if (t == Key.LeftArrow) { if (Config.settings[pick].kind == 0) { Config.change(pick, -1); } else { Ui.nav = true; } return true; }
+        if (t == Key.RightArrow || t == Key.Return) { if (t == Key.Return && (Config.settings[pick].kind == 0 || Config.settings[pick].kind == 3)) { Config.options(pick); } else if (Config.settings[pick].kind == 0) { Config.change(pick, 1); } else if (Config.settings[pick].kind == 1 && t == Key.Return) { editing = pick; } return true; }
+        return false;
+    }
+    Text { x: Theme.gutter; y: 36px; text: @tr("Settings"); color: Theme.text; font-size: 34px; font-weight: 800; }
+    list := ListView {
+        x: Theme.gutter - 8px; y: 100px; width: min(900px, parent.width - 2 * Theme.gutter + 16px); height: parent.height - self.y - 12px;
+        for s[i] in Config.settings: Rectangle {
+            height: root.row-h;
+            if s.kind == 2: Text { x: 12px; y: 34px; text: s.label; color: Theme.ember; font-size: 15px; font-weight: 800; }
+            if s.kind != 2: Rectangle {
+                y: 3px; height: parent.height - 6px; border-radius: 14px;
+                property <bool> on: root.pick == i && !Ui.nav;
+                background: on ? Theme.raised : rt.has-hover ? Theme.hover-row : Theme.surface;
+                border-width: on ? 2px : 0px; border-color: Theme.ember;
+                rt := TouchArea { mouse-cursor: pointer; clicked => { root.pick = i; if (s.kind == 0 || s.kind == 3) { Config.options(i); } else { root.editing = i; } } }
+                Text { x: 18px; y: s.help == "" ? (parent.height - self.height) / 2 : 11px; width: 60%; text: s.label; color: Theme.text; font-size: 15px; font-weight: 600; overflow: elide; }
+                if s.help != "": Text { x: 18px; y: 35px; width: root.editing == i ? 44% : 66%; text: s.help; color: Theme.muted; font-size: 12px; overflow: elide; }
+                if root.editing != i: Text { x: parent.width - self.width - 20px; text: s.kind == 0 ? "‹  " + s.value + "  ›" : s.kind == 3 ? s.value + "  ›" : s.value; color: Theme.gold; font-size: 15px; font-weight: 600; }
+                if root.editing == i: Field {
+                    x: parent.width - self.width - 8px; width: 48%; height: 46px; secret: s.secret; placeholder: s.label;
+                    init => { self.write(); }
+                    accepted(t) => { root.editing = -1; root.grab(); Config.set-text(i, t); }
+                    leave(d) => { root.editing = -1; root.grab(); }
+                }
+            }
+        }
+    }
+}
+
+export component ProfilesPage inherits Screen {
+    spoken: root.zone == 2 ? (root.option == 0 ? @tr("Account settings") : root.leaving) : root.zone == 0 ? Config.profiles[root.pick].name : root.option == 0 ? @tr("Change avatar") : root.option == 1 ? (Config.profiles[root.pick].locked ? @tr("Remove PIN") : @tr("Set PIN")) : root.option == 2 ? @tr("Kids") : root.option == 3 ? @tr("Remove") : root.limit;
+    property <int> minutes: Config.profiles[root.pick].limit;
+    property <string> limit: root.minutes == 0 ? @tr("No time limit") : @tr("{} min a day", root.minutes);
+    property <int> pick: Config.me; property <int> count: Config.profiles.length;
+    // 0 profiles, 1 options of the chosen one, 2 the account
+    property <int> zone; property <int> option;
+    property <int> last: !mine ? 0 : Config.profiles[pick].main ? 1 : Config.profiles[pick].kids ? 4 : 3;
+    property <bool> open: !Config.profiles[root.pick].away && !Config.profiles[root.pick].shut;
+    property <bool> mine: Config.profiles[root.pick].mine;
+    property <string> leaving: Account.sure ? @tr("Sure?") : @tr("Sign out");
+    changed pick => { who.show(); }
+    key(t) => {
+        if (zone == 2) {
+            if (t == Key.LeftArrow) { option = 0; }
+            if (t == Key.RightArrow) { option = 1; }
+            if (t == Key.UpArrow) { zone = 0; field.take(); }
+            if (t == Key.Return) { if (option == 0) { Account.manage(); } else { Account.sign-out(); } }
+            return t != Key.Escape;
+        }
+        if (zone == 1) {
+            if (t == Key.LeftArrow) { option = max(0, option - 1); }
+            if (t == Key.RightArrow) { option = min(last, option + 1); }
+            if (t == Key.UpArrow) { zone = 0; }
+            if (t == Key.DownArrow) { zone = 0; field.take(); }
+            if (t == Key.Return) { Config.edit-profile(pick, option == 0 ? 4 : option - 1); }
+            return t != Key.Escape;
+        }
+        if (t == Key.LeftArrow) { if (pick == 0) { Ui.nav = true; } else { pick -= 1; } return true; }
+        if (t == Key.RightArrow) { pick = min(count - 1, pick + 1); return true; }
+        if (t == Key.DownArrow) { if (root.open) { zone = 1; option = 0; } else { field.take(); } return true; }
+        if (t == Key.Return) { Config.pick-profile(pick); return true; }
+        return false;
+    }
+    // On a phone in landscape everything moves up to fit.
+    property <bool> low: root.height < 660px;
+    Text { y: root.low ? 8px : 60px; text: @tr("Who's watching?"); color: Theme.text; font-size: 38px; font-weight: 800; }
+    // With many people the row scrolls to the chosen one.
+    who := Flickable {
+        function show() { self.content-x = min(0px, max(self.width - self.content-width, self.width / 2 - root.pick * 160px - 66px)); }
+        width: min(root.width - 48px, self.content-width); x: (parent.width - self.width) / 2; y: root.low ? 62px : 150px; height: 190px;
+        content-width: max(1, root.count) * 160px - 28px; content-height: 190px;
+        for p[i] in Config.profiles: Rectangle {
+            x: i * 160px; width: 132px; height: 190px;
+            accessible-role: button; accessible-label: p.name; accessible-action-default => { Config.pick-profile(i); }
+            Avatar {
+                y: 6px; width: 118px; height: 118px; opacity: p.shut ? 0.45 : 1; avatar: p.avatar; initial: p.initial; hue: p.color;
+                picked: root.pick == i && !Ui.nav && !field.active;
+                Rectangle { visible: p.active; x: parent.width - 34px; y: parent.height - 34px; width: 32px; height: 32px; border-radius: 16px; background: Theme.bg; Icon { path: Icons.check; width: 18px; tint: Theme.gold; } }
+                if p.locked: Rectangle { x: 2px; y: parent.height - 34px; width: 32px; height: 32px; border-radius: 16px; background: Theme.bg; Icon { path: Icons.lock; width: 16px; tint: Theme.text; } }
+                // Pointing at one shows its options below.
+                TouchArea { mouse-cursor: pointer; changed has-hover => { if (self.has-hover) { root.pick = i; root.zone = 0; } } clicked => { Config.pick-profile(i); } }
+            }
+            Text { y: 134px; width: parent.width; text: p.name; color: Theme.text; font-size: 17px; font-weight: 700; horizontal-alignment: center; overflow: elide; }
+            if p.kids || (p.shut && Account.free): Text { y: 160px; text: p.shut && Account.free ? "Plus" : @tr("Kids"); color: Theme.gold; font-size: 14px; font-weight: 700; }
+        }
+    }
+    // Options of the chosen profile.
+    if root.open: HorizontalLayout {
+        y: root.low ? 250px : 364px; spacing: 10px; alignment: center;
+        Chip { text: @tr("Change avatar"); focused: root.zone == 1 && root.option == 0 && !Ui.nav && !field.active; clicked => { Config.edit-profile(root.pick, 4); } }
+        if root.mine: Chip { text: Config.profiles[root.pick].locked ? @tr("Remove PIN") : @tr("Set PIN"); focused: root.zone == 1 && root.option == 1 && !Ui.nav && !field.active; clicked => { Config.edit-profile(root.pick, 0); } }
+        if root.mine && !Config.profiles[root.pick].main: Chip { text: @tr("Kids"); active: Config.profiles[root.pick].kids; focused: root.zone == 1 && root.option == 2 && !Ui.nav && !field.active; clicked => { Config.edit-profile(root.pick, 1); } }
+        if root.mine && !Config.profiles[root.pick].main: Chip { text: @tr("Remove"); focused: root.zone == 1 && root.option == 3 && !Ui.nav && !field.active; clicked => { Config.edit-profile(root.pick, 2); } }
+        if root.mine && Config.profiles[root.pick].kids: Chip { text: root.limit; active: root.minutes > 0; focused: root.zone == 1 && root.option == 4 && !Ui.nav && !field.active; clicked => { Config.edit-profile(root.pick, 3); } }
+    }
+    changed count => { if (root.pick >= root.count) { root.pick = Config.me; root.zone = 0; root.option = 0; } }
+    field := Field {
+        y: root.low ? 294px : 420px; width: 420px; placeholder: @tr("New profile name");
+        accepted(t) => { Config.add-profile(t); self.text = ""; root.grab(); }
+        leave(d) => { if (d && Account.here) { root.zone = 2; root.option = 0; } else { root.zone = 0; } root.grab(); }
+    }
+    Text { y: root.low ? 350px : 482px; text: @tr("Each profile has its own library, history and settings."); color: Theme.muted; font-size: 14px; }
+    // The account of whoever is using the device.
+    if Account.here: Text { y: root.low ? 378px : 540px; width: min(self.preferred-width, root.width - 48px); overflow: elide; text: Account.user + (Account.plan == "" ? "" : "  ·  " + Account.plan); color: Theme.text; font-size: 16px; font-weight: 700; }
+    if Account.here: HorizontalLayout {
+        y: root.low ? 406px : 572px; spacing: 10px; alignment: center;
+        Chip { text: @tr("Account settings"); focused: root.zone == 2 && root.option == 0 && !Ui.nav && !field.active; clicked => { Account.manage(); } }
+        Chip { text: root.leaving; active: Account.sure; focused: root.zone == 2 && root.option == 1 && !Ui.nav && !field.active; clicked => { Account.sign-out(); } }
+    }
+}
+
+export component DownloadsPage inherits Screen {
+    spoken: root.count == 0 ? @tr("You haven't downloaded anything yet") : root.removing ? @tr("Remove") : Downloads.rows[root.pick].title + ". " + Downloads.rows[root.pick].detail;
+    property <int> pick; property <bool> removing; property <int> count: Downloads.rows.length;
+    property <length> row-h: 88px;
+    changed count => { if (pick >= count) { pick = max(0, count - 1); } }
+    function reveal() { list.content-y = min(0px, max(-root.pick * root.row-h + (list.visible-height - root.row-h) / 2, list.visible-height - root.count * root.row-h)); }
+    key(t) => {
+        if (t == Key.LeftArrow) { if (removing) { removing = false; } else { Ui.nav = true; } return true; }
+        if (t == Key.RightArrow) { removing = count > 0; return true; }
+        if (t == Key.UpArrow) { pick = max(0, pick - 1); removing = false; reveal(); return true; }
+        if (t == Key.DownArrow) { pick = max(0, min(count - 1, pick + 1)); removing = false; reveal(); return true; }
+        if (t == Key.Return && count > 0) { if (removing) { removing = false; Downloads.remove(pick); } else { Downloads.pick(pick); } return true; }
+        return false;
+    }
+    Text { x: Theme.gutter; y: 36px; text: @tr("Downloads"); color: Theme.text; font-size: 34px; font-weight: 800; }
+    list := ListView {
+        x: Theme.gutter - 8px; y: 104px; width: parent.width - 2 * Theme.gutter + 16px; height: parent.height - self.y - 12px;
+        for d[i] in Downloads.rows: Rectangle {
+            height: root.row-h;
+            Rectangle {
+                y: 5px; height: parent.height - 10px; border-radius: 16px;
+                property <bool> on: root.pick == i && !Ui.nav;
+                background: on ? Theme.raised : dt.has-hover ? Theme.hover-row : Theme.surface;
+                border-width: on && !root.removing ? 2px : 0px; border-color: Theme.ember;
+                accessible-role: button; accessible-label: d.title; accessible-action-default => { Downloads.pick(i); }
+                Icon { x: 20px; path: d.state == 1 ? Icons.play : d.state == 2 ? Icons.pause : Icons.download; width: 22px; tint: d.state == 0 ? Theme.muted : Theme.ember; }
+                Text { x: 62px; y: 14px; width: parent.width - 200px; text: d.title; color: Theme.text; font-size: 16px; font-weight: 700; overflow: elide; }
+                Text { x: 62px; y: 38px; width: parent.width - 200px; text: d.detail; color: Theme.muted; font-size: 13px; overflow: elide; }
+                if d.state == 2: Rectangle { x: 62px; y: parent.height - 14px; width: parent.width - 200px; height: 4px; border-radius: 2px; background: #ffffff20; Rectangle { x: 0; width: parent.width * d.progress; border-radius: 2px; background: Theme.accent; } }
+                dt := TouchArea { mouse-cursor: pointer; clicked => { root.pick = i; root.removing = false; Downloads.pick(i); } }
+                Chip { x: parent.width - self.width - 16px; y: (parent.height - 36px) / 2; width: self.min-width; text: @tr("Remove"); focused: on && root.removing; clicked => { root.removing = false; Downloads.remove(i); } }
+            }
+        }
+    }
+    if root.count == 0: VerticalLayout {
+        alignment: center; spacing: 12px; width: 70%;
+        Text { text: @tr("You haven't downloaded anything yet"); color: Theme.text; font-size: 20px; font-weight: 700; horizontal-alignment: center; }
+        Text { text: @tr("Open a film or episode and choose Download to watch it offline."); color: Theme.muted; font-size: 15px; horizontal-alignment: center; wrap: word-wrap; }
+    }
+}

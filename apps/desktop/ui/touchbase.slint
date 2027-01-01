@@ -1,0 +1,182 @@
+import { Theme, Icons } from "theme.slint";
+import { Icon, Field, Score } from "widgets.slint";
+import { Page, Poster, Rail, Ui, Catalog, Details, Sources, Config, Lists, Browse, Services, Pin, Account, Downloads, CardMenu, Pair, Report, Welcome, Choose, Room, Summary, RemotePad, Market, Import, Fix, Avatars } from "backend.slint";
+
+// Parts of the touch screens.
+
+export component TouchChip inherits Rectangle {
+    in property <string> text;
+    in property <bool> active;
+    callback clicked;
+    accessible-role: button; accessible-label: root.text; accessible-action-default => { root.clicked(); }
+    height: 40px; min-width: label.preferred-width + 34px; border-radius: 20px;
+    background: root.active ? Theme.ember.with-alpha(0.24) : ta.pressed ? #ffffff30 : #ffffff16;
+    label := Text { text: root.text; color: root.active ? Theme.gold : Theme.text; font-size: 14px; font-weight: 600; }
+    ta := TouchArea { clicked => { root.clicked(); } }
+}
+
+// Row of buttons that scrolls sideways if it does not fit.
+export component Strip inherits Flickable {
+    in property <length> edge: 16px;
+    height: 40px;
+    content-width: max(self.width, inner.preferred-width + 2 * root.edge); content-height: self.height;
+    inner := HorizontalLayout { x: root.edge; width: self.preferred-width; height: 40px; spacing: 8px; alignment: start; @children }
+}
+
+// Button that fills its whole space.
+export component Wide inherits Rectangle {
+    in property <string> text; in property <string> icon; in property <bool> primary;
+    callback clicked;
+    accessible-role: button; accessible-label: root.text; accessible-action-default => { root.clicked(); }
+    height: 50px; border-radius: 14px; horizontal-stretch: 1; clip: true;
+    background: root.primary ? Theme.accent : #ffffff18;
+    opacity: ta.pressed ? 0.7 : 1;
+    HorizontalLayout {
+        spacing: 9px; alignment: center; padding-left: 10px; padding-right: 10px;
+        VerticalLayout { alignment: center; Icon { path: root.icon; width: 19px; tint: root.primary ? Theme.on-accent : Theme.text; } }
+        Text { text: root.text; color: root.primary ? Theme.on-accent : Theme.text; font-size: 15px; font-weight: 700; vertical-alignment: center; overflow: elide; }
+    }
+    ta := TouchArea { clicked => { root.clicked(); } }
+}
+
+// Asks for a text at the very top, where the keyboard does not cover it.
+export component Ask inherits Rectangle {
+    in property <string> title; in property <string> placeholder; in property <string> accept-text; in property <bool> secret; in property <length> top;
+    callback done(string);
+    callback closed();
+    background: #000000c8;
+    TouchArea { clicked => { root.closed(); } }
+    Rectangle {
+        y: root.top + 16px; width: min(520px, parent.width - 24px); height: 178px; border-radius: 22px; background: Theme.sheet;
+        TouchArea {}
+        Text { x: 20px; y: 18px; width: parent.width - 40px; text: root.title; color: Theme.text; font-size: 18px; font-weight: 800; overflow: elide; }
+        field := Field { x: 16px; y: 54px; width: parent.width - 32px; placeholder: root.placeholder; secret: root.secret; init => { self.take(); } accepted(t) => { root.done(t); } leave(d) => { root.closed(); } }
+        HorizontalLayout {
+            x: 16px; y: 116px; width: parent.width - 32px; height: 48px; spacing: 10px;
+            Wide { height: 48px; icon: Icons.list; text: @tr("Paste"); clicked => { field.paste(); } }
+            Wide { height: 48px; primary: true; icon: Icons.check; text: root.accept-text; clicked => { root.done(field.text); } }
+        }
+    }
+}
+
+export component Back inherits Rectangle {
+    in property <bool> dark;
+    width: 48px; height: 48px;
+    accessible-role: button; accessible-label: @tr("Back"); accessible-action-default => { Ui.back(); }
+    Rectangle { width: 40px; height: 40px; border-radius: 20px; background: root.dark ? Theme.veil : ta.pressed ? #ffffff30 : #ffffff14; Icon { path: Icons.left; width: 22px; } }
+    ta := TouchArea { clicked => { Ui.back(); } }
+}
+
+// Base: handles the phone's Back button and paints the title.
+export component TouchScreen inherits Rectangle {
+    in property <length> top;
+    in property <length> bottom;
+    in property <length> keyboard;
+    in property <string> title;
+    in property <bool> arrow;
+    in property <bool> grab-on-open: true;
+    out property <bool> wide: root.width > root.height;
+    // Where what goes below the title starts.
+    out property <length> under: root.top + (root.wide ? 52px : 62px);
+    in property <bool> covered: Fix.open || Lists.open || Browse.open || Services.open || Pin.open || CardMenu.open || Account.open || Pair.open || Report.open || Welcome.open || Choose.open || Room.open || Summary.open || RemotePad.open || Market.open || Import.open || Avatars.open;
+    changed covered => { if (!self.covered) { scope.focus(); } }
+    callback back() -> bool;
+    back => { false }
+    public function grab() { scope.focus(); }
+    background: Theme.bg;
+    init => { if (root.grab-on-open) { scope.focus(); } }
+    scope := FocusScope {
+        width: 0px; height: 0px;
+        key-pressed(e) => {
+            if (e.text == Key.Back || e.text == Key.Escape || e.text == Key.Backspace) { if (!root.back()) { Ui.back(); } return accept; }
+            reject
+        }
+    }
+    if root.arrow: Back { x: 6px; y: root.top + (root.wide ? 2px : 6px); }
+    if root.title != "": Text { x: root.arrow ? 58px : 16px; y: root.top + (root.wide ? 2px : 6px); height: 48px; width: parent.width - self.x - 16px; vertical-alignment: center; text: root.title; color: Theme.text; font-size: root.arrow ? 19px : 27px; font-weight: 800; overflow: elide; }
+    @children
+}
+
+export component PosterCard inherits Rectangle {
+    in property <Poster> poster;
+    callback activated;
+    // Long press.
+    callback menu;
+    property <bool> held;
+    Timer { interval: 420ms; running: ta.pressed && !root.held; triggered => { root.held = true; root.menu(); } }
+    accessible-role: button; accessible-label: poster.title + " " + poster.year + (poster.rating == "" ? "" : ", IMDb " + poster.rating); accessible-action-default => { root.activated(); }
+    Rectangle {
+        y: 0; height: parent.width * 1.5; border-radius: Theme.touch-radius; clip: true; background: Theme.surface; opacity: ta.pressed ? 0.65 : 1;
+        Text { width: parent.width - 16px; text: poster.title; color: Theme.muted; font-size: 13px; font-weight: 600; horizontal-alignment: center; wrap: word-wrap; }
+        Image { width: 100%; height: 100%; source: poster.image; image-fit: cover; }
+        if poster.rating != "": Score { x: parent.width - self.width - 6px; y: 6px; rating: poster.rating; }
+        if poster.progress > 0: Rectangle { y: parent.height - 5px; height: 5px; background: #000000a0; Rectangle { x: 0; width: parent.width * poster.progress; background: Theme.accent; } }
+    }
+    Text { x: 2px; y: parent.width * 1.5 + 6px; width: parent.width - 4px; text: poster.label; color: Theme.caption; font-size: 12px; font-weight: 600; overflow: elide; }
+    ta := TouchArea {
+        pointer-event(e) => { if (e.kind == PointerEventKind.down) { root.held = false; } }
+        clicked => { if (!root.held) { root.activated(); } }
+    }
+}
+
+// Rows of posters, or a grid, that follow the finger. A header that scrolls with them fits on top.
+export component Shelves inherits Rectangle {
+    in property <Page> page;
+    in property <[Rail]> rails;
+    in property <bool> grid;
+    in property <int> columns: 3;
+    in property <length> lead;
+    // On leaving the screen its position is saved.
+    in-out property <length> pos;
+    callback touched();
+    property <bool> wide: root.width > root.height * 1.2;
+    property <length> gap: 12px;
+    property <length> card-w: root.grid ? (root.width - 32px - (root.columns - 1) * root.gap) / root.columns : root.wide ? 124px : clamp((root.width - 16px) / 3.3, 104px, 150px);
+    property <length> step: root.card-w + root.gap;
+    property <length> head: root.grid ? 0px : 46px;
+    property <length> rail-h: root.head + root.card-w * 1.5 + 36px;
+    property <int> top-row: max(0, floor((-sheet.content-y - root.lead) / root.rail-h));
+    property <int> rows: max(1, ceil(root.height / root.rail-h) + 1);
+    property <int> across: root.grid ? root.columns : max(1, ceil(root.width / root.step));
+    clip: true;
+    function look() { Catalog.view(root.page, root.top-row, root.rows, root.across); }
+    changed top-row => { look(); }
+    changed rows => { look(); }
+    changed across => { look(); }
+    function measure() { if (root.page == Page.home) { Catalog.home-rail = root.rail-h; } }
+    changed rail-h => { measure(); }
+    init => { measure(); look(); }
+    sheet := Flickable {
+        content-width: self.width;
+        content-height: max(self.height, root.lead + root.rails.length * root.rail-h + 12px);
+        content-y <=> root.pos;
+        flicked => { root.touched(); }
+        Rectangle { x: 0; y: 0; height: root.lead; @children }
+        for rail[r] in root.rails: Rectangle {
+            x: 0; y: root.lead + r * root.rail-h; height: root.rail-h;
+            // What is far away is not created.
+            property <bool> near: r >= root.top-row - 1 && r <= root.top-row + root.rows;
+            if near && !root.grid: Text { x: 16px; y: 8px; height: 32px; width: parent.width - 32px - (rail.more ? 104px : 0px); vertical-alignment: center; text: rail.title; color: Theme.text; font-size: 18px; font-weight: 700; overflow: elide; }
+            if near && !root.grid && rail.more: Rectangle {
+                x: parent.width - self.width; y: 0; width: 110px; height: 46px;
+                accessible-role: button; accessible-label: @tr("See all") + " " + rail.title; accessible-action-default => { Catalog.browse(r); }
+                Text { x: parent.width - self.width - 16px; y: 8px; height: 32px; vertical-alignment: center; text: @tr("See all") + "  ›"; color: Theme.ember; font-size: 13px; font-weight: 700; }
+                TouchArea { clicked => { Catalog.browse(r); } }
+            }
+            if near && !root.grid: Flickable {
+                y: root.head; height: root.card-w * 1.5 + 34px;
+                content-width: max(self.width, 32px - root.gap + rail.items.length * root.step); content-height: self.height;
+                property <int> first: max(0, floor((-self.content-x - 16px) / root.step));
+                init => { self.content-x = -rail.first * root.step; }
+                changed first => { Catalog.pan(root.page, r, self.first); }
+                for poster[c] in rail.items: Rectangle {
+                    x: 16px + c * root.step; width: root.card-w; y: 0;
+                    if c >= parent.first - 1 && c <= parent.first + root.across + 1: PosterCard { width: root.card-w; poster: poster; activated => { Catalog.open(root.page, r, c); } menu => { Catalog.hold(root.page, r, c); } }
+                }
+            }
+            if near && root.grid: Rectangle {
+                for poster[c] in rail.items: PosterCard { x: 16px + c * root.step; y: 0; width: root.card-w; poster: poster; activated => { Catalog.open(root.page, r, c); } menu => { Catalog.hold(root.page, r, c); } }
+            }
+        }
+    }
+}

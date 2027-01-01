@@ -1,0 +1,334 @@
+import { ListView } from "std-widgets.slint";
+import { Theme, Icons } from "theme.slint";
+import { Icon, Chip, Field, Button, Spinner, Avatar } from "widgets.slint";
+import { Browse, Services, Pin, Account, Config, Cast, Ui, CardMenu, Pair, Report, Avatars, Welcome } from "backend.slint";
+
+// Dark background with a centred card. Pressing outside closes it.
+export component Sheet inherits Rectangle {
+    in property <string> title;
+    // What the screen reader says about the chosen item.
+    in property <string> spoken;
+    in property <length> card-w: 460px; in property <length> card-h: 540px;
+    // Real dimensions of the card, for what goes inside.
+    out property <length> in-w: card.width; out property <length> in-h: card.height;
+    callback close();
+    callback key(string);
+    public function grab() { scope.focus(); }
+    // False if there is a text field inside, which takes the keyboard itself.
+    in property <bool> takes-keys: true;
+    // Tapping outside does not close it.
+    in property <bool> firm;
+    background: #000000b0;
+    init => { if (root.takes-keys) { scope.focus(); } }
+    scope := FocusScope {
+        accessible-role: groupbox; accessible-label: root.spoken == "" ? root.title : root.spoken; accessible-live-region: polite;
+        key-pressed(e) => {
+            if (e.text == Key.Escape || e.text == Key.Backspace || e.text == Key.Back) { root.close(); } else { root.key(e.text); }
+            accept
+        }
+    }
+    TouchArea { clicked => { if (!root.firm) { root.close(); } } }
+    card := Rectangle {
+        width: min(root.card-w, root.width - (Ui.touch ? 24px : 60px)); height: min(root.card-h, root.height - (Ui.touch ? 24px : 60px)); border-radius: 22px; background: Theme.dialog;
+        TouchArea {}
+        Text { x: 28px; y: 24px; width: parent.width - 56px; text: root.title; color: Theme.text; font-size: 24px; font-weight: 800; overflow: elide; }
+        @children
+    }
+}
+
+export component OptionsPanel inherits Sheet {
+    property <int> pick: Browse.current;
+    property <length> row-h: 48px;
+    title: @tr("Choose an option");
+    spoken: Browse.options[root.pick];
+    card-h: min(540px, 92px + Browse.options.length * root.row-h);
+    function reveal() { list.content-y = min(0px, max(-root.pick * root.row-h + (list.visible-height - root.row-h) / 2, list.visible-height - Browse.options.length * root.row-h)); }
+    init => { root.reveal(); }
+    close => { Browse.open = false; }
+    key(t) => {
+        if (t == Key.UpArrow) { root.pick = max(0, root.pick - 1); root.reveal(); }
+        if (t == Key.DownArrow) { root.pick = min(Browse.options.length - 1, root.pick + 1); root.reveal(); }
+        if (t == Key.Return) { Browse.choose(root.pick); }
+    }
+    list := ListView {
+        x: 16px; y: 72px; width: root.in-w - 32px; height: root.in-h - 88px;
+        for o[i] in Browse.options: Rectangle {
+            width: list.visible-width; height: root.row-h; border-radius: 12px;
+            background: root.pick == i ? Theme.raised : ot.has-hover ? Theme.hover : transparent;
+            accessible-role: button; accessible-label: o; accessible-action-default => { Browse.choose(i); }
+            Text { x: 16px; width: parent.width - 60px; text: o; color: Browse.current == i ? Theme.gold : Theme.text; font-size: 16px; font-weight: 600; overflow: elide; }
+            if Browse.current == i: Icon { x: parent.width - 36px; path: Icons.check; width: 18px; tint: Theme.gold; }
+            ot := TouchArea { mouse-cursor: pointer; clicked => { Browse.choose(i); } }
+        }
+    }
+}
+
+// Enter turns it on or off; left and right change the order.
+export component ServicesPanel inherits Sheet {
+    property <int> pick;
+    property <length> row-h: 54px;
+    title: @tr("Home rows");
+    spoken: Services.rows[root.pick].name + ": " + (Services.rows[root.pick].has ? @tr("On") : @tr("Off"));
+    card-w: 540px;
+    function reveal() { list.content-y = min(0px, max(-root.pick * root.row-h + (list.visible-height - root.row-h) / 2, list.visible-height - Services.rows.length * root.row-h)); }
+    function shift(i: int, by: int) {
+        if (Services.rows[i].has && i + by >= 0 && Services.rows[i + by].has) { Services.shift(Services.rows[i].id, by); root.pick = i + by; root.reveal(); }
+    }
+    close => { Services.done(); }
+    key(t) => {
+        if (t == Key.UpArrow) { root.pick = max(0, root.pick - 1); root.reveal(); }
+        if (t == Key.DownArrow) { root.pick = min(Services.rows.length - 1, root.pick + 1); root.reveal(); }
+        if (t == Key.LeftArrow) { root.shift(root.pick, -1); }
+        if (t == Key.RightArrow) { root.shift(root.pick, 1); }
+        if (t == Key.Return) { Services.toggle(Services.rows[root.pick].id); }
+    }
+    Text { x: 28px; y: 58px; text: @tr("Left and right change the order."); color: Theme.muted; font-size: 13px; }
+    list := ListView {
+        x: 16px; y: 86px; width: root.in-w - 32px; height: root.in-h - 102px;
+        for s[i] in Services.rows: Rectangle {
+            width: list.visible-width; height: root.row-h; border-radius: 12px;
+            background: root.pick == i ? Theme.raised : sv.has-hover ? Theme.hover : transparent;
+            accessible-role: button; accessible-label: s.name; accessible-action-default => { Services.toggle(s.id); }
+            sv := TouchArea { mouse-cursor: pointer; clicked => { root.pick = i; Services.toggle(s.id); } }
+            Rectangle { x: 14px; width: 26px; height: 26px; border-radius: 8px; background: s.has ? Theme.ember : #ffffff18; if s.has: Icon { path: Icons.check; width: 16px; tint: Theme.on-accent; } }
+            Text { x: 54px; width: parent.width - 170px; text: s.name; color: s.has ? Theme.text : Theme.muted; font-size: 16px; font-weight: 600; overflow: elide; }
+            if s.has && i > 0: Chip { x: parent.width - 108px; width: 46px; text: "▲"; clicked => { root.shift(i, -1); } }
+            if s.has && Services.rows[i + 1].has: Chip { x: parent.width - 56px; width: 46px; text: "▼"; clicked => { root.shift(i, 1); } }
+        }
+    }
+}
+
+export component PinPanel inherits Sheet {
+    title: Pin.title;
+    card-w: 480px; card-h: 220px; takes-keys: false;
+    close => { Pin.open = false; }
+    init => { field.take(); }
+    Text { x: 28px; y: 66px; width: root.in-w - 56px; text: Pin.error != "" ? Pin.error : Pin.hint; color: Pin.error != "" ? Theme.ember : Theme.muted; font-size: 15px; wrap: word-wrap; }
+    field := Field {
+        x: 24px; y: 128px; width: root.in-w - 48px; secret: true; placeholder: "PIN";
+        accepted(t) => { self.text = ""; Pin.done(t); }
+        leave(d) => { if (!d) { Pin.open = false; } }
+    }
+}
+
+// Choosing the picture of a profile.
+export component AvatarPanel inherits Sheet {
+    property <int> pick: Avatars.at;
+    property <int> count: Avatars.all.length + 1;
+    property <int> across: max(3, floor((root.in-w - 32px) / 88px));
+    title: Avatars.title;
+    spoken: root.pick == 0 ? @tr("No avatar") : @tr("Avatar {}", root.pick);
+    card-w: 660px; card-h: 104px + ceil(root.count / root.across) * 88px;
+    close => { Avatars.open = false; }
+    function to(i: int) { root.pick = max(0, min(root.count - 1, i)); list.content-y = min(0px, max(list.height - list.content-height, 88px - floor(root.pick / root.across) * 88px)); }
+    key(t) => {
+        if (t == Key.LeftArrow) { to(root.pick - 1); }
+        if (t == Key.RightArrow) { to(root.pick + 1); }
+        if (t == Key.UpArrow && root.pick >= root.across) { to(root.pick - root.across); }
+        if (t == Key.DownArrow) { to(root.pick + root.across); }
+        if (t == Key.Return) { Avatars.pick(root.pick); }
+    }
+    list := Flickable {
+        x: (root.in-w - self.width) / 2; y: 76px; width: root.across * 88px; height: root.in-h - 88px;
+        content-width: self.width; content-height: ceil(root.count / root.across) * 88px;
+        for i in root.count: Avatar {
+            x: mod(i, root.across) * 88px + 8px; y: floor(i / root.across) * 88px + 8px; width: 72px; height: 72px;
+            avatar: i; initial: Avatars.initial; hue: Avatars.color; picked: root.pick == i;
+            accessible-role: button; accessible-label: i == 0 ? @tr("No avatar") : @tr("Avatar {}", i); accessible-action-default => { Avatars.pick(i); }
+            TouchArea { mouse-cursor: pointer; clicked => { root.pick = i; Avatars.pick(i); } }
+        }
+    }
+}
+
+export component CastPanel inherits Sheet {
+    property <int> pick;
+    title: @tr("Send to TV");
+    spoken: Cast.rows[root.pick];
+    card-h: 440px;
+    close => { Cast.open = false; }
+    key(t) => {
+        if (t == Key.UpArrow) { root.pick = max(0, root.pick - 1); }
+        if (t == Key.DownArrow) { root.pick = max(0, min(Cast.rows.length - 1, root.pick + 1)); }
+        if (t == Key.Return) { if (Cast.rows.length > 0) { Cast.pick(root.pick); } else if (!Cast.searching) { Cast.find(); } }
+    }
+    if Cast.searching: Spinner { y: 170px; }
+    if !Cast.searching && Cast.rows.length == 0: Text { x: 28px; y: 90px; width: root.in-w - 56px; text: @tr("No TV found. It must be on and on the same network."); color: Theme.muted; font-size: 16px; wrap: word-wrap; }
+    if !Cast.searching && Cast.rows.length == 0: Button { x: 28px; y: 170px; width: self.min-width; primary: true; text: @tr("Search again"); focused: true; clicked => { Cast.find(); } }
+    list := ListView {
+        x: 16px; y: 76px; width: root.in-w - 32px; height: root.in-h - 92px; visible: Cast.rows.length > 0;
+        for d[i] in Cast.rows: Rectangle {
+            width: list.visible-width; height: 56px; border-radius: 12px;
+            background: root.pick == i ? Theme.raised : dt.has-hover ? Theme.hover : transparent;
+            accessible-role: button; accessible-label: d; accessible-action-default => { Cast.pick(i); }
+            Icon { x: 16px; path: Icons.cast; width: 22px; tint: Theme.gold; }
+            Text { x: 54px; width: parent.width - 70px; text: d; color: Theme.text; font-size: 16px; font-weight: 600; overflow: elide; }
+            dt := TouchArea { mouse-cursor: pointer; clicked => { Cast.pick(i); } }
+        }
+    }
+}
+
+// Signing in, creating the account and the rest. With keyboard or remote: up and down go through fields and buttons.
+export component AccountPanel inherits Sheet {
+    property <int> step: Account.step;
+    property <bool> two: root.step == 0 || root.step == 4 || root.step == 5;
+    // Focus: 0 and 1 fields, 2 button, 3 and 4 links.
+    property <int> at;
+    // Nobody has signed in and there is nothing behind: on a TV, Back closes the app.
+    property <bool> last: Ui.tv && Account.must && !Welcome.open && root.step == 0;
+    property <string> left: root.step == 0 ? @tr("Create an account on the website") : root.step == 3 ? @tr("I already have an account") : root.step == 4 ? @tr("Ask for another code") : "";
+    property <string> right: root.step == 0 ? @tr("I forgot my password") : "";
+    title: root.step == 0 || root.step == 7 ? @tr("Sign in to your account") : root.step == 3 || root.step == 4 ? @tr("Reset your password") : root.step == 5 ? @tr("Change password") : @tr("Delete account");
+    card-w: 500px; card-h: root.step == 7 ? 276px : root.step == 0 ? 420px : 372px; takes-keys: false;
+    firm: Account.must; background: Account.must ? Theme.bg : #000000b0;
+    close => { if (Account.must) { Account.leave(); } else { Account.open = false; } }
+    function go(to: int) {
+        root.at = max(0, min(root.right != "" ? 4 : root.left != "" ? 3 : 2, to));
+        if (root.at == 0) { a.take(); } else if (root.at == 1) { b.take(); } else { nav.focus(); }
+    }
+    function send() { Account.submit(root.step, a.text, b.text); }
+    function link(to-left: bool) { Account.error = ""; Account.note = ""; if (to-left && root.step == 0) { Account.sign-up(); return; } Account.step = !to-left || root.step == 4 ? 3 : 0; }
+    changed step => { if (root.step >= 4) { a.text = ""; } b.text = root.step == 0 ? b.text : ""; go(0); }
+    init => { if (root.step < 4) { a.text = Account.email; } go(0); }
+    nav := FocusScope {
+        key-pressed(e) => {
+            if (e.text == Key.Back && root.last) { return reject; }
+            if (e.text == Key.Escape || e.text == Key.Back || e.text == Key.Backspace) { root.close(); }
+            else if (e.text == Key.UpArrow) { go(root.at == 2 && !root.two ? 0 : root.at == 4 && root.step == 0 ? 3 : root.at >= 3 ? 2 : root.at - 1); }
+            else if (e.text == Key.DownArrow) { go(root.at == 2 || (root.at == 3 && root.step == 0) ? root.at + 1 : root.at); }
+            else if (e.text == Key.LeftArrow || e.text == Key.RightArrow) { if (root.at >= 3 && root.step != 0) { go(e.text == Key.LeftArrow ? 3 : 4); } }
+            else if (e.text == Key.Return) { if (root.at == 2) { send(); } else { link(root.at == 3); } }
+            accept
+        }
+    }
+    sheet := Flickable {
+        y: 62px; width: root.in-w; height: root.in-h - 62px; content-height: root.step == 0 ? 350px : 300px;
+        Text {
+            x: 28px; y: 0px; width: root.in-w - 56px; height: 54px; vertical-alignment: center; wrap: word-wrap; overflow: elide; font-size: 14px;
+            color: Account.error != "" ? Theme.ember : Theme.muted;
+            text: Account.error != "" ? Account.error : Account.note != "" ? Account.note
+                : root.step == 0 && Account.must ? @tr("You need an account to use Lumbra. It is free.")
+                : root.step == 0 ? @tr("Your things, the same on your computer and your phone.")
+                : root.step == 3 ? @tr("We will send you a code to set a new password.")
+                : root.step == 4 ? @tr("Enter the code we sent you and a new password.")
+                : root.step == 7 ? @tr("Enter the password for {}. You only need it the first time on this device.", Account.email)
+                : root.step == 5 ? @tr("You will have to sign in again on your other devices.")
+                : @tr("This cannot be undone. What is on this device stays.");
+        }
+        a := Field {
+            x: 24px; y: 62px; width: root.in-w - 48px; secret: root.step >= 5; exits: root.last;
+            placeholder: root.step == 4 ? @tr("Code") : root.step == 5 ? @tr("Current password") : root.step >= 6 ? @tr("Password") : @tr("Email");
+            accepted(t) => { if (root.two) { root.at = 1; b.write(); } else { send(); } }
+            leave(d) => { if (d) { go(root.two ? 1 : 2); } else if (Account.must && !Welcome.open) { a.take(); } else { root.close(); } }
+        }
+        b := Field {
+            x: 24px; y: 120px; width: root.in-w - 48px; secret: true; visible: root.two; exits: root.last;
+            placeholder: root.step == 0 ? @tr("Password") : @tr("New password");
+            accepted(t) => { if (Ui.tv) { go(2); } send(); }
+            leave(d) => { go(d ? 2 : 0); }
+        }
+        Button {
+            x: 24px; y: root.two ? 184px : 126px; width: root.in-w - 48px; primary: true; focused: root.at == 2;
+            text: Account.busy ? @tr("One moment…") : root.step == 0 || root.step == 7 ? @tr("Sign in") : root.step == 3 ? @tr("Send code") : root.step == 6 ? @tr("Delete forever") : @tr("OK");
+            clicked => { send(); }
+        }
+        if root.step == 0: Button { x: 24px; y: 240px; width: root.in-w - 48px; focused: root.at == 3; text: root.left; clicked => { link(true); } }
+        if root.left != "" && root.step != 0: Text {
+            x: 28px; y: root.two ? 246px : 188px; height: 36px; vertical-alignment: center; text: root.left; color: root.at == 3 ? Theme.text : Theme.gold; font-size: 14px; font-weight: 700;
+            accessible-role: button; accessible-label: self.text; accessible-action-default => { link(true); }
+            TouchArea { mouse-cursor: pointer; clicked => { link(true); } }
+        }
+        if root.right != "": Text {
+            x: (root.in-w - self.width) / 2; y: 300px; height: 36px; vertical-alignment: center; text: root.right; color: root.at == 4 ? Theme.text : Theme.gold; font-size: 14px; font-weight: 700;
+            accessible-role: button; accessible-label: self.text; accessible-action-default => { link(false); }
+            TouchArea { mouse-cursor: pointer; clicked => { link(false); } }
+        }
+    }
+}
+
+// Options of a poster, with the right button or the M key.
+export component CardPanel inherits Sheet {
+    property <int> pick;
+    title: CardMenu.title;
+    spoken: CardMenu.actions[root.pick].name;
+    card-w: 420px; card-h: 88px + CardMenu.actions.length * 50px;
+    close => { CardMenu.open = false; }
+    key(t) => {
+        if (t == Key.UpArrow) { root.pick = max(0, root.pick - 1); }
+        if (t == Key.DownArrow) { root.pick = min(CardMenu.actions.length - 1, root.pick + 1); }
+        if (t == Key.Return) { CardMenu.pick(CardMenu.actions[root.pick].id); }
+    }
+    for a[i] in CardMenu.actions: Rectangle {
+        x: 14px; y: 70px + i * 50px; width: root.in-w - 28px; height: 50px; border-radius: 12px; background: root.pick == i ? Theme.raised : at.has-hover ? Theme.hover : transparent;
+        accessible-role: button; accessible-label: a.name; accessible-action-default => { CardMenu.pick(a.id); }
+        Icon { x: 16px; width: 18px; path: a.id == "open" || a.id == "bell" ? Icons.play : a.id == "seen" ? Icons.check : a.id == "like" ? Icons.up : a.id == "dislike" ? Icons.down : a.id == "fix" ? Icons.search : a.active ? Icons.close : Icons.plus; tint: Theme.gold; }
+        Text { x: 50px; width: parent.width - 64px; text: a.name; color: a.active && (a.id == "like" || a.id == "dislike") ? Theme.gold : Theme.text; font-size: 16px; font-weight: 600; overflow: elide; }
+        at := TouchArea { mouse-cursor: pointer; clicked => { CardMenu.pick(a.id); } }
+    }
+}
+
+// Passing one device's data to another. Steps: 0 showing the code, 1 reading or typing it, 2 choosing what to copy.
+export component PairPanel inherits Sheet {
+    property <int> pick;
+    title: Pair.linking ? @tr("Remote control") : Pair.step == 0 ? @tr("Move to another device") : @tr("Bring from another device");
+    card-w: Pair.step == 0 ? 440px : 480px;
+    card-h: Pair.step == 0 ? 540px : Pair.step == 1 ? (Ui.mobile ? 334px : 262px) : 330px;
+    takes-keys: Pair.step != 1;
+    close => { Pair.close(); }
+    key(t) => {
+        if (Pair.step == 2) {
+            if (t == Key.UpArrow || t == Key.DownArrow) { root.pick = 1 - root.pick; }
+            if (t == Key.Return) { Pair.apply(root.pick == 1); }
+        }
+    }
+    property <int> step: Pair.step;
+    changed step => { if (root.step == 1) { if (!Ui.touch) { field.take(); } } else { root.pick = 0; root.grab(); } }
+    init => { if (root.step == 1 && !Ui.touch) { field.take(); } }
+    property <length> side: min(300px, root.in-w - 60px, root.in-h - 215px);
+    if root.step == 0: Rectangle {
+        y: 70px; width: root.side; height: root.side; border-radius: 18px; background: white; clip: true;
+        Image { width: 100%; height: 100%; source: Pair.qr; image-rendering: pixelated; }
+    }
+    if root.step == 0: Text { y: 84px + root.side; text: Pair.code; color: Theme.gold; font-size: 25px; font-weight: 800; letter-spacing: 1px; }
+    if root.step == 0: Text {
+        x: 28px; y: 126px + root.side; width: root.in-w - 56px; height: root.in-h - self.y - 16px; wrap: word-wrap; overflow: elide; horizontal-alignment: center; color: Theme.muted; font-size: 14px;
+        text: Pair.linking ? @tr("On your phone, open Lumbra, go to “More” and tap “Remote control”. Scan this code or type it. Both must be on the same network.") : @tr("On the other one, open Lumbra, go to Settings and press “Bring from another device”. Scan this code or type it. Both must be on the same network.");
+    }
+    if root.step == 1: Text { x: 28px; y: 64px; width: root.in-w - 56px; height: 62px; wrap: word-wrap; overflow: elide; color: Theme.muted; font-size: 14px; text: Pair.linking ? @tr("On the TV or computer, open Lumbra, go to Settings and choose “Use your phone as a remote for this one”.") : @tr("On the one you already use, go to Settings and press “Send to another device”. Both must be on the same network."); }
+    if root.step == 1 && Ui.mobile: Button { x: 24px; y: 132px; width: root.in-w - 48px; height: 52px; primary: true; text: @tr("Scan with the camera"); clicked => { Pair.scan(); } }
+    field := Field {
+        visible: root.step == 1; x: 24px; y: Ui.mobile ? 200px : 132px; width: root.in-w - 48px; placeholder: Ui.mobile ? @tr("Or type the code") : @tr("Type the code");
+        accepted(t) => { Pair.take(t); }
+        leave(d) => { if (!d) { root.close(); } }
+    }
+    if root.step == 1: Button { x: 24px; y: field.y + 62px; width: root.in-w - 48px; primary: !Ui.mobile; text: Pair.busy ? @tr("One moment…") : @tr("OK"); clicked => { Pair.take(field.text); } }
+    if root.step == 2: Text { x: 28px; y: 66px; width: root.in-w - 56px; height: 44px; wrap: word-wrap; color: Theme.text; font-size: 15px; text: @tr("Addons and plugins: {}. Keys: {}. Profiles: {}.", Pair.addons, Pair.keys, Pair.profiles); }
+    if root.step == 2: Button { x: 24px; y: 116px; width: root.in-w - 48px; primary: true; focused: root.pick == 0; text: @tr("Add only addons and keys"); clicked => { Pair.apply(false); } }
+    if root.step == 2: Button { x: 24px; y: 174px; width: root.in-w - 48px; focused: root.pick == 1; text: @tr("Copy everything"); clicked => { Pair.apply(true); } }
+    if root.step == 2: Text { x: 28px; y: 234px; width: root.in-w - 56px; height: 70px; wrap: word-wrap; overflow: elide; color: Theme.muted; font-size: 14px; text: @tr("Copying everything replaces the profiles, library and history on this device."); }
+}
+
+export component ReportPanel inherits Sheet {
+    title: Report.legal ? @tr("Legal notice and credits") : @tr("Error report");
+    card-w: 720px; card-h: !Report.legal ? 620px : Ui.touch ? 640px : 700px;
+    close => { Report.open = false; }
+    function copy() { all.select-all(); all.copy(); all.clear-selection(); root.copied = true; root.grab(); }
+    property <bool> copied;
+    key(t) => {
+        if (t == Key.Return) { root.copy(); }
+        if (t == Key.UpArrow) { page.content-y = min(0px, page.content-y + 60px); }
+        if (t == Key.DownArrow) { page.content-y = max(min(0px, page.height - page.content-height), page.content-y - 60px); }
+    }
+    Text { visible: !Report.legal; x: 28px; y: 60px; width: root.in-w - 56px; height: 40px; wrap: word-wrap; overflow: elide; color: Theme.muted; font-size: 14px; text: @tr("Read it before sending: it has no keys, addresses or what you watch."); }
+    Rectangle {
+        x: 20px; y: Report.legal ? 64px : 106px; width: root.in-w - 40px; height: root.in-h - self.y - 78px; border-radius: 14px; background: Theme.well; clip: true;
+        page := Flickable {
+            x: 14px; y: 10px; width: parent.width - 28px; height: parent.height - 20px; content-height: all.preferred-height;
+            all := TextInput { width: 100%; height: self.preferred-height; read-only: true; single-line: false; wrap: word-wrap; text: Report.text; color: Theme.soft; font-size: Report.legal ? 16px : 13px; }
+        }
+    }
+    HorizontalLayout {
+        x: 20px; y: root.in-h - 62px; width: root.in-w - 40px; height: 46px; spacing: 10px;
+        Button { primary: true; focused: !Ui.touch; horizontal-stretch: 1; text: root.copied ? @tr("Copied") : @tr("Copy"); clicked => { root.copy(); } }
+        if Ui.mobile: Button { horizontal-stretch: 1; text: @tr("Share"); clicked => { Report.share(); } }
+    }
+}

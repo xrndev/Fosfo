@@ -1,0 +1,70 @@
+import { ListView } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { Button, Field } from "widgets.slint";
+import { Sheet } from "panels.slint";
+import { Ui, Market, Import } from "backend.slint";
+
+// Recommended add-ons.
+export component MarketPanel inherits Sheet {
+    property <int> pick; property <int> count: Market.rows.length;
+    property <length> row-h: 74px; property <length> side: Ui.touch ? 104px : 128px;
+    title: @tr("Recommended");
+    spoken: Market.rows[root.pick].name + ". " + Market.rows[root.pick].about;
+    card-w: 760px; card-h: 720px;
+    close => { Market.open = false; }
+    function reveal() { list.content-y = min(0px, max(-root.pick * root.row-h + (list.visible-height - root.row-h) / 2, list.visible-height - root.count * root.row-h)); }
+    key(t) => {
+        if (t == Key.UpArrow) { root.pick = max(0, root.pick - 1); reveal(); }
+        if (t == Key.DownArrow) { root.pick = min(root.count - 1, root.pick + 1); reveal(); }
+        if (t == Key.Return) { Market.pick(root.pick); }
+    }
+    Text { x: 28px; y: 62px; width: root.in-w - 56px; height: 44px; vertical-alignment: center; wrap: word-wrap; overflow: elide; text: @tr("A short, reviewed list. To add any other, paste its address in Add-ons."); color: Theme.muted; font-size: 14px; }
+    list := ListView {
+        x: 12px; y: 116px; width: root.in-w - 24px; height: root.in-h - 128px;
+        for a[i] in Market.rows: Rectangle {
+            width: list.visible-width; height: root.row-h;
+            accessible-role: button; accessible-label: a.name; accessible-action-default => { Market.pick(i); }
+            Rectangle {
+                x: 6px; y: 4px; width: parent.width - 12px; height: parent.height - 8px; border-radius: 16px; background: Theme.surface;
+                border-width: !Ui.touch && root.pick == i ? 2px : 0px; border-color: Theme.ember;
+                Text { x: 16px; y: 12px; width: parent.width - root.side - 42px; text: a.name; color: Theme.text; font-size: 16px; font-weight: 700; overflow: elide; }
+                Text { x: 16px; y: 36px; width: parent.width - root.side - 42px; text: a.about; color: Theme.muted; font-size: 13px; overflow: elide; }
+                Rectangle {
+                    x: parent.width - self.width - 14px; width: root.side; height: 38px; border-radius: 19px; background: a.have ? transparent : Theme.raised;
+                    Text { width: parent.width - 12px; horizontal-alignment: center; text: a.have ? @tr("Installed") : a.setup ? @tr("Set up") : @tr("Install"); color: a.have ? Theme.muted : Theme.text; font-size: 14px; font-weight: 700; overflow: elide; }
+                }
+                TouchArea { mouse-cursor: pointer; clicked => { root.pick = i; Market.pick(i); } }
+            }
+        }
+    }
+}
+
+// Steps: 0 where from, 1 Stremio account.
+export component ImportPanel inherits Sheet {
+    // In step 0, 0 Stremio and 1 file; in 1, 0 and 1 fields and 2 button.
+    property <int> at;
+    title: @tr("Import");
+    spoken: root.at == 0 ? "Stremio" : @tr("IMDb, Letterboxd or M3U file");
+    card-w: 500px; card-h: Import.step == 0 ? 278px : 330px;
+    close => { if (Import.step == 1) { Import.step = 0; root.at = 0; root.grab(); } else { Import.open = false; } }
+    key(t) => {
+        if (Import.step == 0) {
+            if (t == Key.UpArrow) { root.at = 0; }
+            if (t == Key.DownArrow) { root.at = 1; }
+            if (t == Key.Return && !Import.busy) { choose(root.at); }
+        } else {
+            if (t == Key.UpArrow) { root.at = 1; b.take(); }
+            if (t == Key.Return) { Import.login(a.text, b.text); }
+        }
+    }
+    function choose(i: int) { if (i == 0) { Import.error = ""; Import.step = 1; root.at = 0; a.take(); } else { Import.file(); } }
+    Text {
+        x: 28px; y: 62px; width: root.in-w - 56px; height: 62px; vertical-alignment: center; wrap: word-wrap; overflow: elide; font-size: 14px; color: Import.error != "" ? Theme.ember : Theme.muted;
+        text: Import.error != "" ? Import.error : Import.step == 0 ? @tr("It is added to this profile without deleting anything. On IMDb and Letterboxd, first download your data from their settings.") : @tr("It also brings your add-ons. Lumbra does not store the password.");
+    }
+    Button { visible: Import.step == 0; x: 24px; y: 140px; width: root.in-w - 48px; primary: true; focused: !Ui.touch && root.at == 0; text: Import.busy ? @tr("One moment…") : "Stremio"; clicked => { if (!Import.busy) { choose(0); } } }
+    Button { visible: Import.step == 0; x: 24px; y: 200px; width: root.in-w - 48px; focused: !Ui.touch && root.at == 1; text: @tr("IMDb, Letterboxd or M3U file"); clicked => { if (!Import.busy) { choose(1); } } }
+    a := Field { visible: Import.step == 1; x: 24px; y: 132px; width: root.in-w - 48px; placeholder: @tr("Email"); accepted(t) => { root.at = 1; b.write(); } leave(d) => { if (d) { root.at = 1; b.take(); } else { root.close(); } } }
+    b := Field { visible: Import.step == 1; x: 24px; y: 190px; width: root.in-w - 48px; secret: true; placeholder: @tr("Password"); accepted(t) => { Import.login(a.text, t); } leave(d) => { if (d) { root.at = 2; root.grab(); } else { root.at = 0; a.take(); } } }
+    Button { visible: Import.step == 1; x: 24px; y: 254px; width: root.in-w - 48px; primary: true; focused: !Ui.touch && root.at == 2; text: Import.busy ? @tr("One moment…") : @tr("Sign in"); clicked => { Import.login(a.text, b.text); } }
+}

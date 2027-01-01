@@ -1,0 +1,9 @@
+/target
+/third_party/libmpv/
+.env
+*.log
+.claude/settings.local.json
+*.db
+*.db-*
+.wrangler/
+/brands/*/web/owner.js

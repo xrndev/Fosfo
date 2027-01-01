@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/background" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:background="@drawable/widget_background" android:padding="10dp">
+    <TextView android:id="@+id/title" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginStart="4dp" android:layout_marginBottom="6dp"
+        android:text="Lumbra" android:textColor="#93F5B5" android:textSize="13sp" android:textStyle="bold" android:maxLines="1" android:ellipsize="end" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal">
+        <FrameLayout android:id="@+id/item0" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginStart="4dp" android:layout_marginEnd="4dp" android:visibility="gone">
+            <ImageView android:id="@+id/photo0" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="centerCrop" android:background="#29242D" />
+            <ProgressBar android:id="@+id/progress0" style="@android:style/Widget.ProgressBar.Horizontal" android:progressDrawable="@drawable/widget_progress" android:layout_width="match_parent" android:layout_height="4dp" android:layout_gravity="bottom" android:max="100" />
+        </FrameLayout>
+        <FrameLayout android:id="@+id/item1" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginStart="4dp" android:layout_marginEnd="4dp" android:visibility="gone">
+            <ImageView android:id="@+id/photo1" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="centerCrop" android:background="#29242D" />
+            <ProgressBar android:id="@+id/progress1" style="@android:style/Widget.ProgressBar.Horizontal" android:progressDrawable="@drawable/widget_progress" android:layout_width="match_parent" android:layout_height="4dp" android:layout_gravity="bottom" android:max="100" />
+        </FrameLayout>
+        <FrameLayout android:id="@+id/item2" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginStart="4dp" android:layout_marginEnd="4dp" android:visibility="gone">
+            <ImageView android:id="@+id/photo2" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="centerCrop" android:background="#29242D" />
+            <ProgressBar android:id="@+id/progress2" style="@android:style/Widget.ProgressBar.Horizontal" android:progressDrawable="@drawable/widget_progress" android:layout_width="match_parent" android:layout_height="4dp" android:layout_gravity="bottom" android:max="100" />
+        </FrameLayout>
+        <FrameLayout android:id="@+id/item3" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginStart="4dp" android:layout_marginEnd="4dp" android:visibility="gone">
+            <ImageView android:id="@+id/photo3" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="centerCrop" android:background="#29242D" />
+            <ProgressBar android:id="@+id/progress3" style="@android:style/Widget.ProgressBar.Horizontal" android:progressDrawable="@drawable/widget_progress" android:layout_width="match_parent" android:layout_height="4dp" android:layout_gravity="bottom" android:max="100" />
+        </FrameLayout>
+        <TextView android:id="@+id/empty" android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:textColor="#A79FA8" android:textSize="13sp" />
+    </LinearLayout>
+</LinearLayout>

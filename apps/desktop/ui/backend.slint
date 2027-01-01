@@ -1,0 +1,903 @@
+export enum Page { home, search, library, addons, settings, details, sources, player, profiles, browse, downloads, more, calendar, tv }
+
+export struct Poster { id: string, title: string, label: string, year: string, image: image, progress: float, rating: string }
+// `first`: first visible poster if the row was scrolled with the mouse.
+export struct Rail { title: string, items: [Poster], first: int, more: bool }
+export struct Episode { id: string, image: image, number: int, title: string, overview: string, date: string, progress: float, watched: bool }
+export struct Detail {
+    title: string, year: string, rating: string, runtime: string, genres: string, cast: string,
+    description: string, image: image, in-library: bool, series: bool, resume: string,
+}
+// Actor. `letter`: what is shown if there is no photo.
+export struct Face { name: string, role: string, letter: string, image: image }
+// Button with an identifier, for rows decided by Rust.
+export struct Action { id: string, name: string, active: bool }
+// state: 0 waiting, 1 ready, 2 downloading
+export struct DownloadRow { title: string, detail: string, progress: float, state: int }
+export struct Bar { name: string, share: float, percent: string }
+export struct Tag { text: string, tone: int }
+export struct ListRow { id: int, name: string, count: int, has: bool }
+// Audio or subtitle language. With `text`, it is read instead of the flag, or beside it.
+export struct Flag { image: image, text: string, name: string, mine: bool }
+export struct Source { audio: [Flag], subs: [Flag], title: string, debrid: string, origin: string, tracker: string, resolution: string, tags: [Tag], size: string, seeders: string, cached: int }
+// Programme in the hourly guide, in minutes since the midnight on which it was opened.
+export struct Slot { title: string, start: int, end: int, bell: bool }
+// Channel of a list. `letter`: what is shown if there is no logo.
+export struct Channel { name: string, group: string, letter: string, logo: image, now: string, time: string, next: string, progress: float, kept: bool, slots: [Slot],
+    // It is a programme found by searching; `later`: it has not started yet.
+    found: bool, later: bool, bell: bool }
+// Title that a file may be. `now`: the one it has set.
+export struct FixRow { title: string, detail: string, image: image, now: bool }
+export struct AddonRow { name: string, detail: string, enabled: bool, plugin: bool }
+// kind: 0 option, 1 text, 2 group heading, 3 action
+export struct MarketRow { name: string, about: string, setup: bool, have: bool }
+export struct SettingRow { label: string, help: string, value: string, kind: int, secret: bool }
+// limit: minutes a day, 0 for no limit.
+export struct ProfileRow { name: string, color: int, active: bool, kids: bool, limit: int, locked: bool,
+    // The first one of its account; it can be changed from here; it lacks a paid plan.
+    main: bool, mine: bool, shut: bool,
+    // Not signed in on this device yet. Picture: zero shows the initial.
+    away: bool, avatar: int, initial: string }
+export struct Track { audio: [Flag], subs: [Flag], id: string, label: string, detail: string, selected: bool }
+
+export global Ui {
+    in-out property <Page> page: home;
+    in-out property <bool> nav: false;
+    in-out property <bool> controls: true;
+    in-out property <string> toast;
+    // A text field has the keyboard.
+    in-out property <bool> typing;
+    in property <bool> kids;
+    // Small window always on top.
+    in-out property <bool> floating;
+    // Android: no windows or mouse.
+    in property <bool> mobile;
+    // Phone or tablet: touch screens.
+    in property <bool> touch;
+    // Used with a remote control: text fields only open the keyboard when pressed.
+    out property <bool> tv: self.mobile && !self.touch;
+    // Interface zoom: 1 is the normal size.
+    in property <float> zoom: 1;
+    // There is a microphone to dictate a search with.
+    in property <bool> can-listen;
+    callback listen();
+    // Opens a section that Back returns from.
+    callback enter(Page);
+    // Rotates the player's screen: landscape or portrait.
+    callback turn(bool);
+    // Continues the video in a small window over other apps.
+    callback shrink();
+    // Brightness (1) and volume (2), from 0 to 1.
+    callback level(int) -> float;
+    callback set-level(int, float);
+    callback float();
+    callback go(Page);
+    callback back();
+    callback fullscreen();
+    callback user-active();
+}
+
+export global Catalog {
+    in property <[Rail]> home;
+    in property <[Rail]> search;
+    in property <[Rail]> library;
+    in property <[Rail]> calendar;
+    in property <bool> calendar-loading;
+    in-out property <length> calendar-pos;
+    // Dictated search: the screen writes it in its field.
+    in-out property <string> heard;
+    in-out property <int> home-row;
+    in-out property <int> home-col;
+    in property <image> hero;
+    in-out property <string> hero-id;
+    in-out property <string> hero-shown;
+    // The cover already carries the shadows of the text and the menu.
+    in-out property <bool> shaded;
+    in property <string> hero-text;
+    in property <string> hero-title;
+    in property <string> hero-year;
+    in property <string> hero-rating;
+    // The rotating cover is shown. When false, the poster chosen with the keyboard or remote takes over.
+    in-out property <bool> lead: true;
+    in property <int> lead-count;
+    in property <int> lead-at;
+    // Moves to another cover; with 0, it only updates what is shown.
+    callback turn(int);
+    callback open-hero();
+    in property <bool> loading;
+    in-out property <string> query;
+    callback seen(Page, int, int, int);
+    // Touch screens: where each one is, which rows are visible and which row was moved sideways.
+    in-out property <length> home-pos;
+    // Height of each home row, so that what is on view does not move when another arrives above.
+    in-out property <length> home-rail;
+    in-out property <length> search-pos;
+    // Poster held down.
+    callback hold(Page, int, int);
+    in-out property <length> library-pos;
+    callback view(Page, int, int, int);
+    callback pan(Page, int, int);
+    callback scroll(Page, int, int);
+    callback open(Page, int, int);
+    callback browse(int);
+    callback find(string);
+    callback remove(int, int);
+}
+
+// Channels of the M3U lists.
+export global Live {
+    in property <[Channel]> rows;
+    in property <[Action]> chips;
+    // There is a list installed.
+    in property <bool> has;
+    in property <bool> loading;
+    in property <bool> busy;
+    in property <string> note;
+    in property <string> empty;
+    in-out property <string> query;
+    in-out property <int> pick;
+    in-out property <length> pos;
+    in-out property <bool> reset;
+    // A live channel is being watched: which one, what is on and its position in the list, or -1.
+    in property <bool> tuned;
+    in property <Channel> on;
+    in property <int> at: -1;
+    // The channel was changed without leaving the player.
+    in-out property <bool> zapping;
+    // Hourly guide: visible minutes and where they start, the chosen one, now, the hours at the top and the chosen programme.
+    in property <bool> grid;
+    // There is a guide to search in.
+    in property <bool> guided;
+    in-out property <int> span: 180;
+    in property <int> from;
+    in property <int> cursor;
+    in property <int> now-at;
+    in property <[string]> marks;
+    in property <string> day;
+    in property <string> about;
+    in property <bool> later;
+    in property <bool> bell;
+    callback grid-look();
+    callback grid-move(int) -> bool;
+    callback grid-jump(int);
+    callback grid-press(int, int);
+    callback zap(int);
+    callback view(int, int);
+    callback play(int);
+    callback keep(int);
+    callback act(string);
+    callback find(string);
+    callback add(string);
+    callback set-guide(string);
+}
+
+// Browse: catalogue with filters.
+export global Browse {
+    in property <string> title;
+    in property <[string]> chips;
+    in property <[Rail]> grid;
+    in property <bool> loading;
+    in-out property <int> row;
+    in-out property <int> col;
+    // Changes when another search starts, to go back to the top.
+    in-out property <bool> reset;
+    in-out property <length> pos;
+    // Options of the open filter.
+    in-out property <bool> open;
+    in property <[string]> options;
+    in property <int> current;
+    callback pick(int);
+    callback choose(int);
+}
+
+// Correct which title a file is.
+export global Fix {
+    in-out property <bool> open;
+    in property <string> file;
+    in property <string> query;
+    in property <bool> loading;
+    // The user has already corrected it.
+    in property <bool> fixed;
+    in property <[FixRow]> rows;
+    callback find(string);
+    callback choose(int);
+}
+
+// Options of a poster.
+export global CardMenu {
+    in-out property <bool> open;
+    in property <string> title;
+    in property <image> image;
+    in property <[Action]> actions;
+    callback pick(string);
+}
+
+// Platforms on the home screen or, with `home`, its rows.
+export global Services {
+    in-out property <bool> open;
+    in-out property <bool> home;
+    in property <[ListRow]> rows;
+    callback toggle(int);
+    callback shift(int, int);
+    callback done();
+}
+
+// Choosing between two. Steps: 0 who with, 1 voting, 2 change of turn, 3 no matches.
+export global Choose {
+    in-out property <bool> open;
+    in property <int> step;
+    in property <bool> loading;
+    in property <[string]> people;
+    in property <string> who;
+    in property <int> index;
+    in property <int> total;
+    in property <string> title;
+    in property <string> year;
+    in property <string> overview;
+    in property <image> image;
+    callback show();
+    callback with(int);
+    callback vote(bool);
+    callback turn();
+    callback again();
+}
+
+// Yearly summary of the profile. Empty `month`: there is nothing.
+export global Summary {
+    in-out property <bool> open;
+    in-out property <int> year;
+    in property <bool> can-next;
+    in-out property <string> hours;
+    in-out property <int> films;
+    in-out property <int> episodes;
+    in property <string> month;
+    in-out property <[Poster]> titles;
+    in-out property <[Bar]> genres;
+    // 0 the current one, -1 the previous and 1 the next.
+    callback show(int);
+    callback share();
+}
+
+export global Downloads {
+    in property <[DownloadRow]> rows;
+    callback pick(int);
+    callback remove(int);
+}
+
+// Send to the TV.
+export global Cast {
+    in-out property <bool> open;
+    in property <bool> searching;
+    in property <[string]> rows;
+    callback find();
+    callback pick(int);
+    // Continue watching here.
+    callback leave();
+}
+
+// Account panel. Steps: 0 sign in, 1 create, 2 code, 3 forgotten, 4 new password with code, 5 change it, 6 delete the account.
+export global Account {
+    in-out property <bool> open;
+    in-out property <int> step;
+    in-out property <string> error;
+    in property <bool> busy;
+    in property <string> email;
+    // There is an account server, and the email signed in with.
+    in property <bool> available;
+    in property <string> user;
+    // The app cannot be used without signing in: the panel fills the screen.
+    in property <bool> must;
+    // Said instead of the help, without being an error.
+    in-out property <string> note;
+    // For the profile screen: its plan, whether this person may sign out, and the second tap that confirms it.
+    in property <string> plan;
+    // Closed profiles would open with Plus. On a paid plan they simply do not fit.
+    in property <bool> free;
+    in property <bool> here;
+    in-out property <bool> sure;
+    callback sign-up();
+    callback manage();
+    callback sign-out();
+    // Back, when it cannot be closed.
+    callback leave();
+    callback show();
+    callback submit(int, string, string);
+}
+
+// Passing one device's data to another. Steps: 0 showing the code, 1 reading or typing it, 2 choosing what to copy.
+export global Pair {
+    in-out property <bool> open;
+    in property <int> step;
+    // The code is for using one as the other's remote, not for copying.
+    in property <bool> linking;
+    in property <string> code;
+    in property <image> qr;
+    in property <bool> busy;
+    in property <int> addons;
+    in property <int> keys;
+    in property <int> profiles;
+    callback take(string);
+    callback scan();
+    // True to replace everything here.
+    callback apply(bool);
+    callback close();
+}
+
+// Recommended add-ons.
+export global Market {
+    in-out property <bool> open;
+    in property <[MarketRow]> rows;
+    callback show();
+    callback pick(int);
+}
+// Bringing data from other apps.
+export global Import {
+    in-out property <bool> open;
+    in-out property <int> step;
+    in-out property <string> error;
+    in property <bool> busy;
+    callback login(string, string);
+    callback file();
+}
+
+// Remote for another device at home.
+export global RemotePad {
+    in-out property <bool> open;
+    in property <int> step;
+    in property <[string]> devices;
+    in property <int> at;
+    in property <string> title;
+    in property <string> time;
+    in property <float> progress;
+    in property <float> volume;
+    in property <bool> paused;
+    in property <bool> next;
+    in property <bool> typing;
+    in property <bool> can-bring;
+    callback show();
+    callback close();
+    callback connect(int);
+    callback forget(int);
+    callback add();
+    callback press(string);
+    callback text(string);
+    callback seek(float);
+    callback bring();
+}
+
+// Ver juntos a distancia.
+export global Room {
+    in-out property <bool> open;
+    in property <bool> inside;
+    in property <bool> busy;
+    in property <string> code;
+    in property <[string]> people;
+    callback create();
+    callback join(string);
+    callback leave();
+    callback share();
+}
+
+// First start guide. Steps: 0 language, 1 add-ons.
+export global Welcome {
+    in-out property <bool> open;
+    in-out property <int> step;
+    in property <[string]> languages;
+    in property <int> language;
+    callback choose-language(int);
+    callback next();
+    callback done();
+}
+
+// Error report.
+export global Report {
+    in-out property <bool> open;
+    // The same panel shows the legal notice.
+    in property <bool> legal;
+    in property <string> text;
+    // Sends it to another app on the phone.
+    callback share();
+}
+
+export global Pin {
+    in-out property <bool> open;
+    in property <string> title;
+    in property <string> hint;
+    in property <string> error;
+    callback done(string);
+}
+
+// Pictures to choose for a profile. Position 0 is "none", which shows the initial.
+export global Avatars {
+    out property <[image]> all: [
+        @image-url("../assets/avatars/01-cat.png"),
+        @image-url("../assets/avatars/02-fox.png"),
+        @image-url("../assets/avatars/03-owl.png"),
+        @image-url("../assets/avatars/04-panda.png"),
+        @image-url("../assets/avatars/05-frog.png"),
+        @image-url("../assets/avatars/06-penguin.png"),
+        @image-url("../assets/avatars/07-octopus.png"),
+        @image-url("../assets/avatars/08-dog.png"),
+        @image-url("../assets/avatars/09-robot.png"),
+        @image-url("../assets/avatars/10-ghost.png"),
+        @image-url("../assets/avatars/11-alien.png"),
+        @image-url("../assets/avatars/12-astronaut.png"),
+        @image-url("../assets/avatars/13-popcorn.png"),
+        @image-url("../assets/avatars/14-clapper.png"),
+        @image-url("../assets/avatars/15-moon.png"),
+        @image-url("../assets/avatars/16-cactus.png"),
+        @image-url("../assets/avatars/17-dino.png"),
+        @image-url("../assets/avatars/18-unicorn.png"),
+    ];
+    in-out property <bool> open;
+    in property <int> at;
+    in property <string> title;
+    in property <string> initial;
+    in property <int> color;
+    callback pick(int);
+}
+
+export global Details {
+    in property <Detail> item;
+    in property <[int]> seasons;
+    in property <int> season;
+    in property <[Episode]> episodes;
+    in property <[Face]> cast;
+    // The rest of an actor's films and series.
+    callback person(int);
+    in property <bool> loading;
+    callback play();
+    callback sources();
+    callback episode(int);
+    callback select-season(int);
+    in property <[Action]> actions;
+    callback action(string);
+    // Marks or unmarks an episode as watched.
+    callback mark(int);
+    // The row has just come into view: its picture is needed.
+    callback still(int);
+    callback save();
+}
+
+export global Lists {
+    in-out property <bool> open;
+    in property <bool> manage;
+    in property <[ListRow]> rows;
+    callback administer();
+    callback toggle(int);
+    callback create(string);
+    callback rename(int, string);
+    callback remove(int);
+}
+
+export global Sources {
+    in-out property <string> title;
+    in property <[Source]> items;
+    callback download(int);
+    in property <bool> loading;
+    in property <int> hidden;
+    in property <int> need-debrid;
+    in property <string> language;
+    in property <string> resolution;
+    in property <bool> cached-only;
+    callback play(int);
+    callback cycle-language();
+    callback cycle-resolution();
+    callback toggle-cached();
+    in property <string> origin;
+    callback cycle-origin();
+    // The user has started choosing.
+    callback hold();
+}
+
+export global Playback {
+    in property <string> title;
+    // TV it is playing on.
+    in property <string> tv;
+    in property <bool> paused;
+    in property <bool> buffering;
+    in property <float> position;
+    in property <float> duration;
+    in property <string> position-text;
+    in property <string> duration-text;
+    // Live broadcast: no beginning or end.
+    in property <bool> live;
+    in-out property <float> volume: 100;
+    in property <[Track]> audio;
+    in property <[Track]> subtitles;
+    in property <bool> has-next;
+    callback toggle();
+    callback seek-by(float);
+    callback seek-to(float);
+    callback set-volume(float);
+    callback pick-audio(string);
+    callback pick-subtitle(string);
+    callback next();
+    // Text of the skip button; empty if not applicable.
+    in property <string> skip;
+    // Seconds until the next episode; 0 with no countdown and -1 if not applicable.
+    in property <int> next-in: -1;
+    in property <string> next-title;
+    in property <[Track]> tweaks;
+    // Other sources for the same thing.
+    in property <[Track]> sources;
+    in property <bool> can-switch;
+    callback find-sources();
+    callback pick-source(string);
+    // Image of the point of the bar under the mouse, if it is a downloaded video.
+    in property <image> thumb;
+    callback preview(float);
+    callback skip-now();
+    callback stay();
+    callback tweak(string);
+    // Name of the chosen picture size.
+    in property <string> fit;
+}
+
+export global Config {
+    in property <[AddonRow]> addons;
+    in property <[SettingRow]> settings;
+    in property <[ProfileRow]> profiles;
+    // Position of the profile in use.
+    in property <int> me;
+    in property <bool> busy;
+    callback pick-profile(int);
+    callback add-profile(string);
+    // 0 PIN, 1 kids, 2 remove, 3 time limit, 4 avatar.
+    callback edit-profile(int, int);
+    callback add-addon(string);
+    callback toggle-addon(int);
+    callback remove-addon(int);
+    callback change(int, int);
+    // Shows all the options to choose one.
+    callback options(int);
+    callback set-text(int, string);
+}
+
+// Texts chosen by the Rust code.
+export global Str {
+    out property <string> trailer: @tr("Trailer");
+    out property <string> similar: @tr("Similar");
+    out property <string> nothing: @tr("No results");
+    out property <string> widget-empty: @tr("What you leave half-watched will appear here.");
+    out property <string> group-devices: @tr("Devices");
+    out property <string> set-obey: @tr("Use your phone as a remote for this one");
+    out property <string> set-obey-help: @tr("Shows a code to control it from another device and carry on watching there.");
+    out property <string> set-disown: @tr("Forget remotes");
+    out property <string> set-command: @tr("Remote control");
+    out property <string> set-command-help: @tr("Control the TV or computer, search on them and carry on here with what they're playing.");
+    out property <string> remote-ready: @tr("Remote ready");
+    out property <string> room: @tr("Watch together remotely");
+    out property <string> room-help: @tr("The same thing at the same time in different homes. Everyone uses their own sources.");
+    out property <string> room-in: @tr("You are in the room");
+    out property <string> room-missing: @tr("There is no room with that code");
+    out property <string> room-plan: @tr("Creating a room needs Plus: {}. Joining one is free.", "{}");
+    out property <string> room-full: @tr("The room is full");
+    out property <string> room-closed: @tr("The room has closed");
+    out property <string> room-paused: @tr("{} paused", "{}");
+    out property <string> room-resumed: @tr("{} resumed", "{}");
+    out property <string> room-moved: @tr("{} moved the video", "{}");
+    out property <string> like: @tr("I like it");
+    out property <string> dislike: @tr("Not for me");
+    out property <string> liked: @tr("This will shape your “For you” row");
+    out property <string> night: @tr("Night mode");
+    out property <string> night-help: @tr("Raises voices and lowers explosions.");
+    out property <string> sub-font: @tr("Subtitle font");
+    out property <string> sub-border: @tr("Subtitle outline");
+    out property <string> sub-place: @tr("Subtitle height");
+    out property <string> sub-up: @tr("Move subtitles up");
+    out property <string> sub-down: @tr("Move subtitles down");
+    out property <string> font-normal: @tr("Normal");
+    out property <string> font-serif: @tr("Serif");
+    out property <string> font-mono: @tr("Typewriter");
+    out property <string> font-hand: @tr("Handwritten");
+    out property <string> border-thin: @tr("Thin");
+    out property <string> border-thick: @tr("Thick");
+    out property <string> border-none: @tr("No outline");
+    out property <string> download-action: @tr("Download");
+    out property <string> mark-watched: @tr("Mark as watched");
+    out property <string> is-watched: @tr("Watched");
+    out property <string> mark-season: @tr("Mark season as watched");
+    out property <string> season-watched: @tr("Season watched");
+    out property <string> not-downloadable: @tr("This source can't be downloaded");
+    out property <string> already-downloaded: @tr("Already downloaded");
+    out property <string> download-added: @tr("Added to Downloads");
+    out property <string> download-done: @tr("Downloaded");
+    out property <string> download-ready: @tr("Ready to watch offline");
+    out property <string> file-missing: @tr("The file is no longer in its folder");
+    out property <string> link-expired: @tr("The link has expired. Choose the source again.");
+    out property <string> paused: @tr("Paused");
+    out property <string> queued: @tr("Waiting");
+    out property <string> connecting: @tr("Connecting to the TV…");
+    out property <string> tv-lost: @tr("Lost connection to the TV");
+    out property <string> open-card: @tr("View details");
+    out property <string> forget: @tr("Remove from Continue watching");
+    out property <string> unmark: @tr("Mark as unwatched");
+    out property <string> episode-seen: @tr("Mark episode as watched");
+    out property <string> keep: @tr("Save to library");
+    out property <string> unkeep: @tr("Remove from library");
+    out property <string> unlist: @tr("Remove from list");
+    out property <string> fit: @tr("Picture size");
+    out property <string> fit-auto: @tr("Automatic");
+    out property <string> fit-fill: @tr("Fill");
+    out property <string> fit-original: @tr("Original");
+    out property <string> faster: @tr("Faster");
+    out property <string> slower: @tr("Slower");
+    out property <string> set-folder: @tr("Download folder");
+    out property <string> donate: @tr("Support Lumbra");
+    out property <string> donate-help: @tr("Lumbra is free. If you like it, you can buy us a coffee.");
+    out property <string> movies: @tr("Movies");
+    out property <string> series: @tr("Series");
+    out property <string> continue-watching: @tr("Continue watching");
+    out property <string> releases: @tr("New releases");
+    out property <string> popular-movies: @tr("Popular movies");
+    out property <string> popular-series: @tr("Popular shows");
+    out property <string> best-rated: @tr("Top rated");
+    public pure function best-of(year: string) -> string { return @tr("Best of {}", year); }
+    out property <string> films: @tr("Movies and shows");
+    out property <string> your-files: @tr("Your files");
+    out property <string> group: @tr("Group");
+    out property <string> favourites: @tr("Favorites");
+    out property <string> favourite-channels: @tr("Favorite channels");
+    out property <string> last-channels: @tr("Recent channels");
+    out property <string> no-favourites: @tr("Star the channels you watch most");
+    out property <string> nothing-found: @tr("No results");
+    out property <string> list-add: @tr("Add list");
+    out property <string> list-remove: @tr("Remove list");
+    out property <string> guide: @tr("Guide");
+    out property <string> guide-waiting: @tr("Loading the guide…");
+    out property <string> guide-without: @tr("This list has no guide");
+    out property <string> guide-failed: @tr("Could not read the guide");
+    public pure function channels(n: int) -> string { return @tr("Channels: {}", n); }
+    out property <string> library: @tr("Library");
+    out property <string> cached: @tr("cached");
+    out property <string> download: @tr("download");
+    out property <string> mark-latino: @tr("This Spanish is Latin American");
+    out property <string> mark-castellano: @tr("This Spanish is from Spain");
+    out property <string> mark-help: @tr("It will be remembered for this file");
+    out property <string> new-episodes: @tr("New episodes");
+    out property <string> soon: @tr("Upcoming episodes");
+    out property <string> foryou: @tr("For you");
+    public pure function because(title: string) -> string { return @tr("Because you watched {}", title); }
+    out property <string> grid: @tr("By hour");
+    public pure function bell-on(what: string) -> string { return @tr("We'll remind you: {}", what); }
+    out property <string> bell-off: @tr("Reminder removed");
+    public pure function watch-on(channel: string) -> string { return @tr("Watch {}", channel); }
+    out property <string> close: @tr("Close");
+    out property <string> not-this: @tr("Not this one? Fix it");
+    out property <string> fixed: @tr("Fixed");
+    out property <string> one-movie: @tr("Movie");
+    out property <string> one-series: @tr("one" => "Series");
+    out property <string> episodes: @tr("Episodes");
+    out property <string> someone: @tr("Someone else");
+    out property <string> agreed: @tr("You both like these");
+    out property <string> auto-download: @tr("Always keep the next ones");
+    out property <string> auto-on: @tr("The next three episodes will download on their own and watched ones will be deleted");
+    out property <string> auto-off: @tr("They won't download on their own any more");
+    out property <string> set-rows: @tr("Home rows");
+    out property <string> set-rows-help: @tr("Reorder the rows and remove the ones you don't use.");
+    out property <string> set-zoom: @tr("Text and button size");
+    out property <string> set-contrast: @tr("Higher contrast");
+    out property <string> explore: @tr("Explore");
+    out property <string> kind: @tr("Type");
+    out property <string> genre: @tr("Genre");
+    out property <string> year: @tr("Year");
+    out property <string> score: @tr("Rating");
+    out property <string> order: @tr("Sort");
+    out property <string> newest: @tr("Newest");
+    out property <string> sure: @tr("Sure?");
+    out property <string> searching: @tr("Finding the best source…");
+    out property <string> unsure: @tr("No ready source confirms your language. Choose one yourself.");
+    out property <string> skip-intro: @tr("Skip intro");
+    out property <string> skip-recap: @tr("Skip recap");
+    out property <string> skipped: @tr("Intro skipped");
+    out property <string> skipped-recap: @tr("Recap skipped");
+    out property <string> skip-ask: @tr("Show button");
+    out property <string> skip-auto: @tr("Automatic");
+    out property <string> sub-later: @tr("Delay subtitles");
+    out property <string> sub-sooner: @tr("Advance subtitles");
+    out property <string> sub-bigger: @tr("Larger subtitles");
+    out property <string> sub-smaller: @tr("Smaller subtitles");
+    out property <string> white: @tr("White");
+    out property <string> yellow: @tr("Yellow");
+    out property <string> blue: @tr("Light blue");
+    out property <string> grey: @tr("Grey");
+    out property <string> voice-try: @tr("Find out from the voices");
+    out property <string> voice-try-help: @tr("Listens to a few minutes of the video");
+    out property <string> voice-need: @tr("Download voice recognition in Settings first");
+    out property <string> listening: @tr("Listening… You can keep watching");
+    out property <string> voice-result: @tr("From the voices");
+    out property <string> voice-unknown: @tr("The voices were not conclusive");
+    out property <string> pin-new: @tr("Choose a PIN of 4 to 8 digits");
+    out property <string> pin-enter: @tr("Enter this profile's PIN");
+    out property <string> pin-rule: @tr("It must have 4 to 8 digits");
+    out property <string> pin-bad: @tr("Wrong PIN");
+    out property <string> not-allowed: @tr("Open a profile that is not a kids profile first");
+    out property <string> kids-hint: @tr("Set a PIN on the other profiles so kids cannot leave theirs");
+    out property <string> backup-done: @tr("Backup saved");
+    out property <string> restore-done: @tr("Backup restored");
+    out property <string> connected: @tr("Connected");
+    out property <string> connect: @tr("Connect");
+    out property <string> trakt-need: @tr("Enter your Trakt app's ID and secret first");
+    out property <string> trakt-lost: @tr("Trakt revoked access. Connect again in Settings.");
+    out property <string> update-none: @tr("Updates are not available yet");
+    out property <string> update-ready: @tr("New version available in Settings:");
+    out property <string> update-latest: @tr("You have the latest version");
+    out property <string> downloading: @tr("Downloading…");
+    out property <string> installed: @tr("Installed");
+    out property <string> set-notices: @tr("Notify me of new episodes");
+    out property <string> set-notices-help: @tr("For the series you follow, even with Lumbra closed");
+    out property <string> notices-failed: @tr("Notifications could not be turned on");
+    out property <string> set-wifi: @tr("Download over Wi-Fi only");
+    out property <string> set-clean: @tr("Delete watched downloads");
+    out property <string> set-clean-help: @tr("When you leave the player, whatever you finished watching is deleted");
+    out property <string> wait-wifi: @tr("Waiting for Wi-Fi");
+    out property <string> download-season: @tr("Download season");
+    out property <string> season-busy: @tr("A season is already being prepared");
+    out property <string> season-start: @tr("Finding sources. Episodes:");
+    out property <string> season-added: @tr("Episodes added to downloads");
+    out property <string> season-missed: @tr("No sure source in your language");
+    out property <string> group-account: @tr("Account");
+    out property <string> set-account: @tr("Sign in or create an account");
+    out property <string> set-account-help: @tr("Library, history, profiles and addons the same on all your devices");
+    out property <string> set-sync: @tr("Sync now");
+    out property <string> set-password: @tr("Change password");
+    out property <string> set-logout: @tr("Sign out");
+    out property <string> set-logout-help: @tr("What is on this device stays");
+    out property <string> set-delete: @tr("Delete account");
+    out property <string> set-delete-help: @tr("Deletes the account and everything synced from the server");
+    out property <string> syncing: @tr("Syncing…");
+    out property <string> synced-now: @tr("Up to date");
+    out property <string> plan: @tr("Your plan");
+    out property <string> plan-help: @tr("Change it at {}", "{}");
+    out property <string> plan-family: @tr("Family");
+    out property <string> plan-trial: @tr("Plus trial. Days left: {}", "{}");
+    out property <string> plan-free: @tr("Free. Devices: {}", "{}");
+    out property <string> account-devices: @tr("Your plan cannot sync more devices. Remove one or get Plus at {}", "{}");
+    out property <string> profiles-full: @tr("Your plan is full. Profiles: {}. Each person you invite takes one place.", "{}");
+    out property <string> profiles-plan: @tr("More profiles need Plus or Family: {}", "{}");
+    out property <string> account-in: @tr("You are signed in");
+    out property <string> account-site: @tr("Create your account at {}, then come back and sign in here.", "{}");
+    out property <string> account-lost: @tr("Your session has expired. Sign in again.");
+    out property <string> account-changed: @tr("Password changed. Sign in again on your other devices.");
+    out property <string> account-deleted: @tr("Account deleted");
+    out property <string> account-bad: @tr("Wrong email or password");
+    out property <string> account-code: @tr("The code is wrong or has expired");
+    out property <string> account-mail: @tr("That email is not valid");
+    out property <string> account-wait: @tr("Too many attempts. Wait a while.");
+    out property <string> account-full: @tr("The account is full");
+    out property <string> account-server: @tr("The account server is having problems. Try again later.");
+    out property <string> account-offline: @tr("Cannot reach the account server");
+    out property <string> account-other: @tr("Another account was used on this device. Its library, keys and downloads here will be erased. Sign in again to continue.");
+    out property <string> account-short: @tr("The password needs at least 10 characters");
+    out property <string> group-backup: @tr("Backup");
+    out property <string> set-update: @tr("Check for updates");
+    out property <string> set-auto: @tr("Play the best source without asking");
+    out property <string> set-auto-help: @tr("Only if it is ready and confirmed in your language. Otherwise you choose.");
+    out property <string> set-voice: @tr("Tell Spain and Latin American Spanish apart by voice");
+    out property <string> set-voice-help: @tr("Downloads 190 MB. Used only when the file does not say.");
+    out property <string> set-sub-color: @tr("Subtitle color");
+    out property <string> set-skip: @tr("Skip intros and recaps");
+    out property <string> set-skip-help: @tr("If the file does not mark them, TheIntroDB and IntroDB are consulted.");
+    out property <string> set-trakt-id: @tr("App ID");
+    out property <string> set-trakt-help: @tr("Create it for free at trakt.tv/oauth/applications.");
+    out property <string> set-trakt-secret: @tr("App secret");
+    out property <string> set-trakt: @tr("Sync watched");
+    out property <string> set-trakt-use: @tr("For this profile only.");
+    out property <string> set-give: @tr("Move to another device");
+    out property <string> set-give-help: @tr("Shows a code to copy profiles, addons and keys over your network");
+    out property <string> set-take: @tr("Bring from another device");
+    out property <string> set-take-help: @tr("Scan or type the code shown on the other one");
+    out property <string> give-done: @tr("Copied to the other device");
+    out property <string> take-bad: @tr("That code isn't right");
+    out property <string> take-net: @tr("Can't find the other device. Use the same network and keep the code on screen.");
+    out property <string> set-backup: @tr("Save a backup");
+    out property <string> set-backup-help: @tr("Includes your addon addresses, which may contain keys.");
+    out property <string> set-restore: @tr("Restore a backup");
+    out property <string> set-restore-help: @tr("Replaces all current profiles and data.");
+    out property <string> history: @tr("History");
+    out property <string> popular: @tr("Popular");
+    out property <string> featured: @tr("Featured");
+    out property <string> resume: @tr("Resume");
+    out property <string> play: @tr("Play");
+    out property <string> sync-need: @tr("Only downloaded subtitles can be adjusted");
+    out property <string> sub-syncing: @tr("Listening to the film to adjust the subtitles…");
+    out property <string> synced: @tr("Subtitles adjusted");
+    out property <string> sync-failed: @tr("They could not be adjusted reliably. They stay as they were.");
+    out property <string> sync: @tr("Sync to the audio automatically");
+    out property <string> sync-help: @tr("By listening to the voices");
+    out property <string> translating: @tr("Translating the subtitles…");
+    out property <string> translate-quota: @tr("You have used up this month's DeepL characters");
+    out property <string> translate-failed: @tr("The subtitles could not be translated");
+    out property <string> set-subs2: @tr("Second subtitles");
+    out property <string> set-subs2-help: @tr("Shown at the top together with the main ones. Handy for learning a language.");
+    out property <string> sagas: @tr("Film series in order");
+    out property <string> set-rate: @tr("Match the screen to the video");
+    out property <string> set-rate-help: @tr("Prevents stutter in films. The screen may go black for a moment.");
+    out property <string> set-rate-full: @tr("Prevents stutter in full-screen films. The screen may go black for a moment.");
+    out property <string> set-deepl: @tr("DeepL key");
+    out property <string> set-deepl-help: @tr("Translates subtitles when there are none in your language. Get a free one at deepl.com.");
+    out property <string> set-import: @tr("Bring from Stremio, IMDb or Letterboxd");
+    out property <string> set-import-help: @tr("Your list, what you have watched and your ratings go to this profile.");
+    out property <string> time-soon: @tr("Five minutes left for today");
+    out property <string> time-up: @tr("Today's time is up");
+    out property <string> time-more: @tr("An adult can give half an hour more with their PIN.");
+    out property <string> offer-details: @tr("Details, posters and new releases for movies and series");
+    out property <string> offer-public: @tr("Classic films in the public domain");
+    out property <string> offer-subtitles: @tr("Subtitles in many languages");
+    out property <string> offer-platforms: @tr("Most watched on each platform");
+    out property <string> offer-sagas: @tr("Movies grouped by saga");
+    out property <string> offer-lists: @tr("The lists in your account");
+    out property <string> offer-anime: @tr("Anime details and catalogues");
+    out property <string> offer-server: @tr("The videos on your own server");
+    out property <string> market-setup: @tr("Set it up on the page and paste here the address it gives you");
+    out property <string> import-login: @tr("short" => "Wrong email or password");
+    out property <string> import-bad: @tr("That file is not from IMDb or Letterboxd, nor an M3U list");
+    out property <string> translate: @tr("Translate into {}", "{}");
+    out property <string> import-done: @tr("Added: {} · Watched: {} · Not found: {}", "{}", "{}", "{}");
+    out property <string> offline: @tr("No connection. Check your network and try again.");
+    out property <string> addon-added: @tr("Added successfully");
+    out property <string> addon-bad: @tr("That address is not a valid addon or plugin repository");
+    out property <string> key-ok: @tr("Key accepted");
+    out property <string> key-bad: @tr("The key is not valid");
+    out property <string> key-unsaved: @tr("The key could not be saved on this system");
+    out property <string> not-cached: @tr("The debrid service does not have this file yet. Try another source.");
+    out property <string> no-video: @tr("That source does not contain the requested video");
+    out property <string> need-debrid: @tr("This source needs a debrid service. Set one up in Settings.");
+    out property <string> not-supported: @tr("This kind of link is not supported");
+    out property <string> play-error: @tr("Could not play this. Try another source.");
+    out property <string> source-changed: @tr("That source was failing. You are now on another one.");
+    out property <string> set-guide: @tr("Show the welcome guide again");
+    out property <string> scan-help: @tr("Point at the code shown on the other device");
+    out property <string> take-done: @tr("Addons and keys added");
+    out property <string> set-legal: @tr("Legal notice and credits");
+    out property <string> legal-player: @tr("Lumbra is a player. It does not host or sell movies, series or channels. The add-ons, plugins and services you connect belong to third parties, with no connection to Lumbra.");
+    out property <string> legal-user: @tr("You choose what you add and are responsible for it. Use it only with content that is yours, free to use, or that you have permission for.");
+    out property <string> legal-marks: @tr("The names, posters and trademarks shown belong to their owners and are only used to identify each title.");
+    out property <string> legal-claims: @tr("For copyright claims:");
+    out property <string> legal-credits: @tr("Data and images come from:");
+    out property <string> set-report: @tr("Error report");
+    out property <string> set-report-help: @tr("A summary to explain what fails, without keys or addresses");
+    out property <string> preparing: @tr("Preparing playback…");
+    out property <string> any: @tr("All");
+    out property <string> yes: @tr("Yes");
+    out property <string> no: @tr("No");
+    out property <string> none: @tr("None");
+    out property <string> not-set: @tr("Not set up");
+    out property <string> saved: @tr("Saved");
+    out property <string> castellano: @tr("Spanish (Spain)");
+    out property <string> latino: @tr("Spanish (Latin America)");
+    out property <string> spanish-unknown: @tr("Spanish (unconfirmed)");
+    out property <string> english: @tr("English");
+    out property <string> portuguese: @tr("Portuguese");
+    out property <string> brazilian: @tr("Portuguese (Brazil)");
+    out property <string> french: @tr("French");
+    out property <string> italian: @tr("Italian");
+    out property <string> german: @tr("German");
+    out property <string> japanese: @tr("Japanese");
+    out property <string> track: @tr("Track");
+    out property <string> group-general: @tr("General");
+    out property <string> group-sources: @tr("Sources");
+    out property <string> group-player: @tr("Player");
+    out property <string> group-debrid: @tr("Debrid services");
+    out property <string> group-other: @tr("Metadata");
+    out property <string> set-language: @tr("App language");
+    out property <string> set-oled: @tr("Pure black (OLED)");
+    out property <string> main-profile: @tr("Main");
+    out property <string> set-audio: @tr("Preferred audio language");
+    out property <string> set-audio2: @tr("Second audio language");
+    out property <string> set-only: @tr("Hide other languages");
+    out property <string> set-only-help: @tr("Sources that do not state a language are still shown.");
+    out property <string> set-max: @tr("Maximum resolution");
+    out property <string> set-size: @tr("Maximum size");
+    out property <string> set-cam: @tr("Show cinema recordings (CAM)");
+    out property <string> set-cached: @tr("Cached sources only");
+    out property <string> set-subs: @tr("Subtitle language");
+    out property <string> set-subs-help: @tr("Turned on automatically when the audio is not in your language.");
+    out property <string> set-sub-size: @tr("Subtitle size");
+    out property <string> set-sub-box: @tr("Subtitle background");
+    out property <string> set-next: @tr("Play the next episode");
+    out property <string> set-external: @tr("External player");
+    out property <string> set-external-help: @tr("Path to the program. Leave empty to use Lumbra's player.");
+    out property <string> set-key-help: @tr("Stored encrypted on this system.");
+}

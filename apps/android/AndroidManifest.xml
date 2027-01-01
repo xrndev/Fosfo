@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="app.lumbra">
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- So that downloads go on with the app in the background, with their notification. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Installing new versions. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- So that episode notices continue after a restart. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Programme reminders on time. If the system does not allow it, they arrive with some leeway. -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <!-- "Continue watching" on the Android TV home screen. -->
+    <uses-permission android:name="com.android.providers.tv.permission.WRITE_EPG_DATA" />
+    <!-- Only to read another device's code, and requested when it is used. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
+    <!-- Suitable for TVs, which have no touch screen, and for phones. -->
+    <uses-feature android:name="android.software.leanback" android:required="false" />
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+    <uses-feature android:glEsVersion="0x00030000" android:required="true" />
+    <!-- To know whether there is something to dictate a search with. -->
+    <queries><intent><action android:name="android.speech.action.RECOGNIZE_SPEECH" /></intent></queries>
+    <!-- Stremio add-ons and personal servers may not have https. -->
+    <application android:label="Lumbra" android:icon="@drawable/icon" android:banner="@drawable/banner" android:hasCode="true"
+        android:usesCleartextTraffic="true" android:allowBackup="false" android:extractNativeLibs="true" android:theme="@style/Lumbra">
+        <activity android:name="android.app.NativeActivity" android:exported="true" android:launchMode="singleTask" android:supportsPictureInPicture="true" android:resizeableActivity="true" android:screenOrientation="user"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density">
+            <meta-data android:name="android.app.lib_name" android:value="lumbra" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <activity android:name=".Scanner" android:exported="false" android:screenOrientation="portrait" />
+        <activity android:name=".VoiceInput" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <activity android:name=".PickFile" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <!-- "Continue watching" widget and what opens the title tapped in it. The TV home screen needs it to be callable from outside. -->
+        <activity android:name=".OpenTitle" android:exported="true" android:taskAffinity="" android:excludeFromRecents="true" android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <receiver android:name=".HomeWidget" android:exported="false" android:label="Lumbra">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget" />
+        </receiver>
+        <receiver android:name=".Reminders" android:exported="false">
+            <intent-filter><action android:name="android.intent.action.BOOT_COMPLETED" /></intent-filter>
+        </receiver>
+        <service android:name=".Downloads" android:exported="false" android:process=":background" android:stopWithTask="false" android:foregroundServiceType="dataSync" />
+        <service android:name=".Notices" android:exported="false" android:process=":notices" android:permission="android.permission.BIND_JOB_SERVICE" />
+    </application>
+</manifest>

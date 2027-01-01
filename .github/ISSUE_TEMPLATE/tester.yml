@@ -1,0 +1,21 @@
+name: Linux or Mac test
+description: Tell us how Fosfo works on your Linux or Mac. We need testers, and "everything works" helps too
+title: "Test: "
+labels: [testers]
+body:
+  - type: markdown
+    attributes: { value: "Download it from the [latest version](https://github.com/xrndev/Fosfo/releases/latest): `Fosfo-linux-amd64.deb` or `Fosfo-macos-arm64.zip`. On a Mac, the first time it has to be allowed in Settings › Privacy & Security, because it is not signed by Apple." }
+  - type: input
+    attributes: { label: Computer and system, placeholder: "Ubuntu 24.04, GNOME on Wayland, Intel graphics · MacBook Air M2, macOS 15" }
+    validations: { required: true }
+  - type: input
+    attributes: { label: Fosfo version }
+    validations: { required: true }
+  - type: checkboxes
+    attributes:
+      label: What worked
+      options: [{ label: It installs and opens }, { label: Signing in }, { label: The home screen moves smoothly }, { label: A video plays, with sound }, { label: Subtitles }, { label: Full screen }, { label: "Closing and opening again keeps the session" }]
+  - type: textarea
+    attributes: { label: What did not work, description: Steps to repeat it and a screenshot. Hide addresses, keys and emails }
+  - type: textarea
+    attributes: { label: Error report, description: "Settings > Error report. It has no keys or addresses, but look through it before pasting it.", render: text }

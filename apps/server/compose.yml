@@ -1,0 +1,24 @@
+# On the server, next to a .env with LUMBRA_SMTP, LUMBRA_REMITE and RED_PROXY. The proxy (Caddy) reaches it over the shared network.
+name: fosfo
+services:
+  lumbra:
+    image: lumbra-server
+    logging: { driver: json-file, options: { max-size: "5m", max-file: "2" } }
+    container_name: lumbra-server
+    restart: unless-stopped
+    env_file: .env
+    # Plans on: free limits, Plus trial and payments. Remove it to switch everything off.
+    environment: { LUMBRA_PLANES: "1" }
+    volumes: ["datos:/data"]
+    networks: [proxy]
+    mem_limit: 256m
+    read_only: true
+    tmpfs: ["/tmp"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+volumes:
+  datos:
+networks:
+  proxy:
+    external: true
+    name: ${RED_PROXY}

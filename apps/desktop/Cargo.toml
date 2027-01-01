@@ -1,0 +1,56 @@
+[package]
+name = "lumbra-desktop"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "lumbra"
+path = "src/main.rs"
+
+[features]
+# Keyboard scripts, screenshots and measuring (scripts/ui.sh). Not included in published versions.
+script = []
+
+[dependencies]
+lumbra-core = { path = "../../crates/lumbra-core" }
+lumbra-mpv = { path = "../../crates/lumbra-mpv" }
+slint.workspace = true
+tokio = { version = "1", features = ["rt-multi-thread", "time", "sync", "fs"] }
+futures-util = { version = "0.3", default-features = false, features = ["std", "async-await"] }
+reqwest = { version = "0.13", default-features = false }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
+sha2 = "0.11"
+sys-locale = "0.3"
+qrcode = { version = "0.15.0", default-features = false }
+
+[target.'cfg(not(target_os = "android"))'.dependencies]
+# Screen reader. On Android, Slint does not support it yet.
+slint = { workspace = true, features = ["accessibility"] }
+rfd = { version = "0.17", default-features = false }
+keyring = { version = "3", default-features = false, features = ["windows-native", "apple-native"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# Keys in the desktop's store (GNOME, KDE) and the system's file dialogs.
+keyring = { version = "3", default-features = false, features = ["sync-secret-service", "crypto-rust", "vendored"] }
+rfd = { version = "0.17", default-features = false, features = ["xdg-portal"] }
+
+[target.'cfg(target_os = "android")'.dependencies]
+# To tell Slint which system fonts have Arabic, Hindi, Japanese and other letters.
+slint = { workspace = true, features = ["unstable-fontique-012"] }
+webbrowser = "1"
+
+[build-dependencies]
+slint-build.workspace = true
+
+[target."cfg(windows)".build-dependencies]
+winresource = "0.1"
+
+[target."cfg(windows)".dependencies]
+tauri-winrt-notification = "0.9.0"
+# Notifications at a set time, which tauri-winrt-notification lacks. It is the same version that it uses.
+windows = { version = "0.62", default-features = false, features = ["Data_Xml_Dom", "Foundation", "Foundation_Collections", "UI_Notifications"] }
+windows-sys = { version = "0.61", features = ["Win32_Graphics_Gdi", "Win32_UI_WindowsAndMessaging"] }

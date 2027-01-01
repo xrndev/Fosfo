@@ -1,0 +1,101 @@
+# Linux and macOS packages. scripts/release.sh creates the version and its tag, and this adds them to it.
+# By hand, or from a packages/… branch, they stay in the run itself. Those tested here have no account server: with it, the app asks to sign in first.
+name: Packages
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+    branches: ['packages/**']
+permissions:
+  contents: read
+jobs:
+  linux:
+    # The oldest one available: what is built here also works on later ones.
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: package-linux-${{ hashFiles('Cargo.lock') }}
+      - run: rustup update stable && rustup default stable
+      - run: sudo apt-get update -q && sudo apt-get install -qy libfontconfig1-dev libxkbcommon-dev
+      - run: sh scripts/package-linux.sh
+      - uses: actions/upload-artifact@v4
+        with: { name: linux, path: target/packages/*.deb, if-no-files-found: error }
+      - if: github.ref_type == 'tag'
+        run: LUMBRA_ACCOUNTS=https://account.fosfo.tv sh scripts/package-linux.sh && mkdir out && mv target/packages/*.deb out/Fosfo-linux-amd64.deb
+      - if: github.ref_type == 'tag'
+        uses: actions/upload-artifact@v4
+        with: { name: release-linux, path: out/*, if-no-files-found: error }
+  # Install on another machine and open a video, to check that nothing is missing.
+  linux-test:
+    needs: linux
+    strategy:
+      fail-fast: false
+      matrix: { os: ['ubuntu:24.04', 'debian:12'] }
+    runs-on: ubuntu-24.04
+    container: ${{ matrix.os }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: linux }
+      - run: apt-get update -q && apt-get install -qy ./*.deb xvfb xauth imagemagick ffmpeg ca-certificates > /dev/null
+      - run: |
+          ffmpeg -v error -f lavfi -i testsrc2=s=1280x720:d=40 -f lavfi -i sine=d=40 -c:v libx264 -pix_fmt yuv420p video.mp4
+          export LUMBRA_DATA=$PWD/data LUMBRA_LOG=$PWD/mpv.log
+          # The first run shows the welcome guide; the video plays on the second.
+          xvfb-run -s '-screen 0 1400x900x24' sh -c 'fosfo 2> errors.txt & sleep 12; import -window root home.png; kill -0 $! && kill $!' || { cat errors.txt; exit 1; }
+          xvfb-run -s '-screen 0 1400x900x24' sh -c 'fosfo video.mp4 2> errors.txt & for n in 1 2 3; do sleep 5; import -window root video-$n.png; done; kill -0 $! && kill $!' || { cat errors.txt; exit 1; }
+          cat errors.txt; grep -i 'VO:\|error\|hwdec\|decod' mpv.log | cut -c1-200 | head -40
+          # Opening is not enough: the video must be visible.
+          for n in 1 2 3; do echo "$n: $(convert video-$n.png -colorspace gray -format '%[fx:mean]' info:)"; done
+          [ "$(convert video-3.png -colorspace gray -format '%[fx:mean>0.15]' info:)" = 1 ]
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: 'capturas-linux-${{ strategy.job-index }}', path: "*.png\nmpv.log" }
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: package-mac-${{ hashFiles('Cargo.lock') }}
+      - run: rustup update stable && rustup default stable
+      - run: brew install -q mpv dylibbundler
+      - if: github.ref_type == 'tag'
+        run: LUMBRA_ACCOUNTS=https://account.fosfo.tv sh scripts/package-mac.sh && mkdir out && mv target/packages/*.zip out/Fosfo-macos-arm64.zip
+      - if: github.ref_type == 'tag'
+        uses: actions/upload-artifact@v4
+        with: { name: release-mac, path: out/*, if-no-files-found: error }
+      - run: sh scripts/package-mac.sh
+      - uses: actions/upload-artifact@v4
+        with: { name: mac, path: target/packages/*.zip, if-no-files-found: error }
+      # Without Homebrew's mpv: only what is inside the app counts.
+      - run: |
+          ffmpeg -v error -f lavfi -i testsrc2=s=1280x720:d=60 -c:v libx264 -pix_fmt yuv420p video.mp4
+          brew uninstall -q --ignore-dependencies mpv ffmpeg libplacebo libass > /dev/null
+          ditto -x -k target/packages/*.zip test
+          export LUMBRA_DATA=$PWD/data LUMBRA_LOG=$PWD/mpv.log
+          test/Fosfo.app/Contents/MacOS/fosfo 2> errors.txt & sleep 20
+          screencapture -x home.png; cat errors.txt; kill $!; sleep 2
+          test/Fosfo.app/Contents/MacOS/fosfo video.mp4 2> errors.txt & sleep 15
+          screencapture -x video.png; cat errors.txt; grep -E '\[e\]|VO:|GL_RENDERER' mpv.log | cut -c1-200 | head; kill $!
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: capturas-mac, path: "*.png\nmpv.log" }
+  release:
+    if: github.ref_type == 'tag'
+    needs: [linux-test, mac]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { pattern: 'release-*', merge-multiple: true }
+      - run: gh release upload "$GITHUB_REF_NAME" Fosfo-* --clobber -R "$GITHUB_REPOSITORY"
+        env: { GH_TOKEN: '${{ github.token }}' }

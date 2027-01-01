@@ -1,0 +1,62 @@
+import { Theme, Icons } from "theme.slint";
+import { Button, Spinner, Dots } from "widgets.slint";
+import { Rails } from "rails.slint";
+import { Screen } from "screen.slint";
+import { Page, Ui, Catalog } from "backend.slint";
+
+// Fosfo's home: the chosen title fills the window and the rows pass underneath one at a time.
+export component HomePage inherits Screen {
+    // The window already paints this colour, and on a TV every full screen layer counts.
+    background: Catalog.shaded ? transparent : Theme.bg;
+    spoken: root.leading ? Catalog.hero-title : rails.spoken;
+    property <bool> low: root.height < 620px;
+    property <length> shelf: root.low ? 150px : max(330px, root.height - Theme.card-h - 138px);
+    // The cover has the focus. On short screens its button does not fit and the poster takes over.
+    property <bool> leading: Catalog.lead && !root.low;
+    changed low => { if (root.low) { Catalog.lead = false; Catalog.turn(0); } }
+    init => { if (root.low) { Catalog.lead = false; Catalog.turn(0); } }
+    key(t) => {
+        if (root.leading) {
+            if (t == Key.UpArrow) { if (Theme.top > 0px) { Ui.nav = true; } return true; }
+            if (t == Key.LeftArrow) { if (Theme.top > 0px) { Catalog.turn(-1); } else { Ui.nav = true; } return true; }
+            if (t == Key.RightArrow) { Catalog.turn(1); return true; }
+            if (t == Key.DownArrow) { rails.move(1); return true; }
+            if (t == Key.Return) { Catalog.open-hero(); return true; }
+            return false;
+        }
+        if (t == "v" && Catalog.home[Catalog.home-row].more) { Catalog.browse(Catalog.home-row); return true; }
+        return rails.key(t);
+    }
+    Rectangle {
+        clip: true;
+        Image { width: 100%; height: 100%; source: Catalog.hero; image-fit: cover; vertical-alignment: top; opacity: Catalog.hero-shown == Catalog.hero-id ? 1 : 0; animate opacity { duration: Theme.smooth; } }
+        // These two and the menu's are repeated in `images::shaded`.
+        if !Catalog.shaded: Rectangle { background: @linear-gradient(90deg, Theme.bg.with-alpha(0.92) 0%, Theme.bg.with-alpha(0.55) 38%, Theme.clear 72%); }
+        if !Catalog.shaded: Rectangle { y: parent.height - self.height; height: 72%; background: @linear-gradient(0deg, Theme.bg 0%, Theme.bg.with-alpha(0.94) 42%, Theme.clear 100%); }
+    }
+    VerticalLayout {
+        x: Theme.gutter; width: min(660px, parent.width * 0.6); height: self.preferred-height; y: max(Theme.top, root.shelf - self.height - (root.low ? 2px : 20px)); spacing: 10px;
+        Text { text: Catalog.hero-title; color: Theme.text; font-family: Theme.display; font-size: root.low ? 32px : Catalog.hero-title.character-count > 24 ? 44px : 60px; font-weight: 700; letter-spacing: -1.500px; wrap: word-wrap; overflow: elide; max-height: root.low ? 40px : 134px; }
+        if !root.low: HorizontalLayout {
+            alignment: start; spacing: 14px;
+            if Catalog.hero-rating != "": Text { text: "IMDb " + Catalog.hero-rating; color: Theme.ember; font-size: 16px; font-weight: 700; }
+            Text { text: Catalog.hero-year; color: Theme.text; font-size: 16px; font-weight: 600; }
+        }
+        if !root.low && Catalog.hero-text != "": Text { text: Catalog.hero-text; color: Theme.body; font-size: 16px; wrap: word-wrap; overflow: elide; height: min(self.preferred-height, 66px); }
+        if !root.low && Catalog.hero-title != "": HorizontalLayout { padding-top: 6px; spacing: 18px; alignment: start;
+            Button { primary: true; icon: Icons.play; text: @tr("View details"); focused: root.leading && !Ui.nav; clicked => { Catalog.open-hero(); } }
+            if Catalog.lead && Catalog.lead-count > 1: VerticalLayout { alignment: center; Dots { count: Catalog.lead-count; at: Catalog.lead-at; } }
+        }
+    }
+    rails := Rails {
+        y: root.shelf; height: parent.height - self.y;
+        page: Page.home; rails: Catalog.home; sel-row <=> Catalog.home-row; sel-col <=> Catalog.home-col;
+        active: !Ui.nav && !root.leading;
+        leave-up => { if (root.low) { Ui.nav = Theme.top > 0px; } else { Catalog.lead = true; Catalog.turn(0); } }
+    }
+    if Catalog.home.length == 0: VerticalLayout {
+        alignment: center; spacing: 20px;
+        if Catalog.loading: HorizontalLayout { alignment: center; Spinner {} }
+        if !Catalog.loading: HorizontalLayout { alignment: center; Button { text: @tr("Retry"); primary: true; clicked => { Ui.go(Page.home); } } }
+    }
+}

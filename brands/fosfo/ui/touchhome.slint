@@ -1,0 +1,80 @@
+import { Theme, Icons } from "theme.slint";
+import { Icon, Button, RoundButton, Spinner, Dots } from "widgets.slint";
+import { Logo } from "logo.slint";
+import { TouchScreen, Shelves } from "touchbase.slint";
+import { Page, Ui, Catalog } from "backend.slint";
+
+// Fosfo's home on phones: tall poster with the title centred.
+export component TouchHome inherits TouchScreen {
+    property <length> hero-h: root.wide ? root.height * 0.8 : root.height * 0.68;
+    Shelves {
+        page: Page.home; rails: Catalog.home; lead: root.hero-h; pos <=> Catalog.home-pos;
+        Rectangle {
+            clip: true;
+            Image { width: 100%; height: 100%; source: Catalog.hero; image-fit: cover; opacity: Catalog.hero-shown == Catalog.hero-id ? 1 : 0; animate opacity { duration: Theme.smooth; } }
+            Rectangle { y: 0; height: root.top + 90px; background: @linear-gradient(180deg, Theme.bg.with-alpha(0.85) 0%, Theme.clear 100%); }
+            Rectangle { y: parent.height - self.height; height: 78%; background: @linear-gradient(0deg, Theme.bg 0%, Theme.bg.with-alpha(0.82) 34%, Theme.clear 100%); }
+            // Sideways changes cover; up and down moves the page.
+            SwipeGestureHandler {
+                handle-swipe-left: true; handle-swipe-right: true;
+                swiped => { Catalog.turn(self.current-position.x < self.pressed-position.x ? 1 : -1); }
+                TouchArea { clicked => { Catalog.open-hero(); } }
+            }
+            VerticalLayout {
+                x: 22px; y: parent.height - self.preferred-height - 14px; width: parent.width - 44px; height: self.preferred-height; spacing: 9px;
+                Text { text: Catalog.hero-title; color: Theme.text; font-family: Theme.display; font-size: root.wide ? 32px : 40px; font-weight: 700; letter-spacing: -1px; horizontal-alignment: center; wrap: word-wrap; overflow: elide; max-height: 100px; }
+                Text { text: Catalog.hero-text; color: Theme.body; font-size: 15px; horizontal-alignment: center; wrap: word-wrap; overflow: elide; height: min(self.preferred-height, 42px); }
+                if Catalog.home.length > 0: HorizontalLayout { padding-top: 8px; alignment: center; Button { primary: true; icon: Icons.play; text: @tr("View details"); clicked => { Catalog.open-hero(); } } }
+                if Catalog.lead-count > 1: HorizontalLayout { padding-top: 4px; alignment: center; Dots { count: Catalog.lead-count; at: Catalog.lead-at; } }
+            }
+            Logo { x: 20px; y: root.top + 17px; height: 24px; }
+            Text { x: 52px; y: root.top + 8px; height: 42px; vertical-alignment: center; text: "fosfo"; font-family: Theme.display; font-size: 24px; font-weight: 700; letter-spacing: -1px; color: Theme.text; }
+            RoundButton { x: parent.width - self.width - 16px; y: root.top + 8px; width: 42px; background: #00000066; icon: Icons.profile; label: @tr("Profiles"); clicked => { Ui.go(Page.profiles); } }
+        }
+    }
+    // So that the time and battery can be read over the posters.
+    Rectangle { y: 0; height: root.top; background: Theme.bg.with-alpha(0.8); visible: Catalog.home-pos < -40px; }
+    if Catalog.home.length == 0: VerticalLayout {
+        alignment: center;
+        HorizontalLayout { alignment: center; if Catalog.loading: Spinner {} if !Catalog.loading: Button { text: @tr("Retry"); primary: true; clicked => { Ui.go(Page.home); } } }
+    }
+}
+
+// Floating bar: the open screen is a pill with its name and the others, just their icon.
+export component TabBar inherits Rectangle {
+    in property <length> bottom; in property <bool> wide;
+    property <[{icon: string, label: string, page: Page}]> items: Ui.kids ? [
+        { icon: Icons.home, label: @tr("Home"), page: Page.home },
+        { icon: Icons.explore, label: @tr("Explore"), page: Page.browse },
+        { icon: Icons.search, label: @tr("Search"), page: Page.search },
+        { icon: Icons.library, label: @tr("Library"), page: Page.library },
+        { icon: Icons.more, label: @tr("More"), page: Page.more },
+    ] : [
+        { icon: Icons.home, label: @tr("Home"), page: Page.home },
+        { icon: Icons.explore, label: @tr("Explore"), page: Page.browse },
+        { icon: Icons.search, label: @tr("Search"), page: Page.search },
+        { icon: Icons.live, label: @tr("TV"), page: Page.tv },
+        { icon: Icons.library, label: @tr("Library"), page: Page.library },
+        { icon: Icons.more, label: @tr("More"), page: Page.more },
+    ];
+    property <int> now: Ui.page == Page.home ? 0 : Ui.page == Page.browse ? 1 : Ui.page == Page.search ? 2 : Ui.page == Page.tv ? 3 : Ui.page == Page.library ? root.items.length - 2 : root.items.length - 1;
+    property <length> cell: pill.width / (root.items.length + 1.6);
+    background: Theme.bg;
+    TouchArea {}
+    pill := Rectangle {
+        y: root.wide ? 3px : 8px; width: min(460px, root.width - 28px); height: root.height - root.bottom - (root.wide ? 8px : 20px); border-radius: self.height / 2; background: Theme.bar; border-width: 1px; border-color: #ffffff14;
+        Rectangle { x: root.now * root.cell + 5px; y: 5px; width: root.cell * 2.6 - 10px; height: parent.height - 10px; border-radius: self.height / 2; background: Theme.accent; animate x { duration: Theme.smooth; easing: ease-out; } }
+        for item[i] in root.items: Rectangle {
+            property <bool> here: root.now == i;
+            x: i * root.cell + (i > root.now ? root.cell * 1.6 : 0px); y: 0; width: here ? root.cell * 2.6 : root.cell; height: parent.height; clip: true;
+            animate x, width { duration: Theme.smooth; easing: ease-out; }
+            accessible-role: button; accessible-label: item.label; accessible-action-default => { Ui.go(item.page); }
+            HorizontalLayout {
+                x: 8px; width: parent.width - 16px; alignment: center; spacing: 7px;
+                VerticalLayout { alignment: center; Icon { width: 23px; path: item.icon; tint: here ? Theme.on-accent : bt.pressed ? Theme.text : Theme.faint; } }
+                if here: Text { text: item.label; color: Theme.on-accent; font-size: 14px; font-weight: 700; vertical-alignment: center; overflow: elide; }
+            }
+            bt := TouchArea { clicked => { Ui.go(item.page); } }
+        }
+    }
+}

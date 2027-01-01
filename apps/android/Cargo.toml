@@ -1,0 +1,22 @@
+[package]
+name = "lumbra-android"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lib]
+name = "lumbra"
+crate-type = ["cdylib"]
+
+[target.'cfg(target_os = "android")'.dependencies]
+lumbra-desktop = { path = "../desktop" }
+libloading.workspace = true
+# The same version that Slint uses.
+jni = "0.22"
+slint = { workspace = true, features = ["backend-android-activity-06"] }
+rqrr = { version = "0.11.0", default-features = false }
+
+[features]
+# Opens the video `test.mkv` from the private folder at startup. Only in quick builds.
+testing = []

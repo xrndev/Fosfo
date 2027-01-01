@@ -1,0 +1,321 @@
+import { ListView } from "std-widgets.slint";
+import { Theme, Icons } from "theme.slint";
+import { Icon, Button, Chip, Field, Spinner } from "widgets.slint";
+import { Screen } from "screen.slint";
+import { TouchChip, Strip, Wide, Ask, TouchScreen } from "touchbase.slint";
+import { Ui, Live, Channel, Import } from "backend.slint";
+
+// Channels of the M3U lists: what is on now, what comes next and the favourites.
+
+component Logo inherits Rectangle {
+    in property <Channel> channel;
+    width: 72px; height: 48px; border-radius: 8px; clip: true; background: Theme.raised;
+    Text { text: channel.letter; color: Theme.muted; font-size: 20px; font-weight: 800; }
+    Image { width: 100%; height: 100%; source: channel.logo; image-fit: contain; }
+}
+component Progress inherits Rectangle {
+    in property <float> value;
+    height: 3px; border-radius: 1.5px; background: #ffffff1c;
+    Rectangle { x: 0; width: parent.width * root.value; border-radius: 1.5px; background: Theme.accent; }
+}
+
+// Programmes of a channel in the visible hours.
+component Slots inherits Rectangle {
+    in property <Channel> channel; in property <int> index;
+    // It is the channel chosen with the remote or keyboard.
+    in property <bool> on;
+    clip: true;
+    if root.channel.slots.length == 0: Rectangle {
+        x: 2px; width: parent.width - 4px; border-radius: 10px; background: root.on ? Theme.raised : Theme.surface; border-width: root.on ? 2px : 0px; border-color: Theme.ember;
+        Text { x: 12px; width: parent.width - 24px; text: @tr("No information"); color: Theme.muted; font-size: 14px; overflow: elide; }
+        TouchArea { mouse-cursor: pointer; clicked => { Live.pick = root.index; Live.play(root.index); } }
+    }
+    for s in root.channel.slots: Rectangle {
+        property <int> a: max(s.start, Live.from); property <int> b: min(s.end, Live.from + Live.span);
+        property <bool> live: s.start <= Live.now-at && s.end > Live.now-at;
+        property <bool> picked: root.on && s.start <= Live.cursor && s.end > Live.cursor;
+        x: (self.a - Live.from) / Live.span * root.width + 2px; width: max(3px, (self.b - self.a) / Live.span * root.width - 4px);
+        border-radius: 10px; background: picked || ta.pressed || ta.has-hover ? Theme.raised : Theme.surface; clip: true;
+        border-width: picked ? 2px : 0px; border-color: Theme.ember;
+        accessible-role: button; accessible-label: root.channel.name + ". " + s.title; accessible-action-default => { Live.pick = root.index; Live.grid-press(root.index, s.start); }
+        if live: Rectangle { x: 0; width: parent.width * clamp((Live.now-at - parent.a) / max(1, parent.b - parent.a), 0, 1); background: Theme.accent; opacity: 0.16; }
+        if parent.width > 34px: Text { x: 10px; width: parent.width - (s.bell ? 34px : 16px); text: s.title; color: live || picked ? Theme.text : Theme.body; font-size: 14px; font-weight: live ? 700 : 500; overflow: elide; }
+        if s.bell: Icon { x: parent.width - 23px; width: 15px; path: Icons.bell; tint: Theme.gold; }
+        ta := TouchArea { mouse-cursor: pointer; clicked => { Live.pick = root.index; Live.grid-press(root.index, s.start); } }
+    }
+    if Live.now-at > Live.from && Live.now-at < Live.from + Live.span: Rectangle { x: (Live.now-at - Live.from) / Live.span * root.width; width: 2px; background: Theme.ember; }
+}
+// The hours at the top.
+component Hours inherits Rectangle {
+    for m[i] in Live.marks: Text { x: i * 30 / Live.span * root.width + 4px; text: m; color: Theme.muted; font-size: 13px; font-weight: 600; }
+}
+component Turn inherits Rectangle {
+    in property <string> path; in property <string> label; callback clicked();
+    width: 34px; height: 34px; border-radius: 17px; background: ta.pressed || ta.has-hover ? Theme.raised : transparent;
+    accessible-role: button; accessible-label: root.label; accessible-action-default => { root.clicked(); }
+    Icon { path: root.path; width: 18px; }
+    ta := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+component AskPanel inherits Ask {
+    // 1 a list, 2 the open list's guide
+    in property <int> what;
+    title: root.what == 1 ? @tr("Add list") : @tr("Guide address (XMLTV)");
+    placeholder: root.what == 1 ? @tr("Paste your M3U list address") : @tr("Empty to use the list’s own");
+    accept-text: root.what == 1 ? @tr("Add") : @tr("Save");
+    done(t) => { if (root.what == 2) { Live.set-guide(t); } else if (t != "") { Live.add(t); } root.closed(); }
+}
+
+export component LivePage inherits Screen {
+    // 0 buttons, 1 channels
+    property <int> zone: Live.rows.length == 0 ? 0 : 1;
+    property <int> chip; property <bool> star; property <bool> sure; property <int> asking;
+    property <length> row-h: Live.grid ? 64px : 80px;
+    property <bool> grid: Live.grid;
+    changed grid => { Live.span = 180; reveal(); look(); }
+    property <int> pick: Live.pick;
+    changed pick => { Live.grid-look(); }
+    property <int> top-row: max(0, floor(-list.content-y / root.row-h));
+    property <int> count: ceil(list.height / root.row-h) + 1;
+    spoken: root.zone == 0 ? (Live.has ? Live.chips[root.chip].name : @tr("Add list")) : Live.rows[Live.pick].name + ". " + (root.star ? @tr("Favorites") : Live.rows[Live.pick].now);
+    function look() { Live.view(root.top-row, root.count); }
+    changed top-row => { look(); }
+    changed count => { look(); }
+    property <bool> reset: Live.reset;
+    changed reset => { list.content-y = 0px; look(); }
+    init => { reveal(); look(); }
+    function reveal() { list.content-y = min(0px, max(-Live.pick * root.row-h + (list.height - root.row-h) / 2, list.height - Live.rows.length * root.row-h)); }
+    function act(id: string) {
+        if (id != "remove") { root.sure = false; }
+        if (id == "add") { root.asking = 1; } else if (id == "guide") { root.asking = 2; }
+        else if (id == "remove" && !root.sure) { root.sure = true; }
+        else { root.sure = false; Live.act(id); }
+    }
+    key(t) => {
+        if (!Live.has) {
+            if (t == Key.LeftArrow) { Ui.nav = true; return true; }
+            if (t == Key.UpArrow) { if (Theme.top > 0px) { Ui.nav = true; } return true; }
+            if (t == Key.Return) { root.asking = 1; return true; }
+            return false;
+        }
+        if (root.zone == 0) {
+            if (t == Key.LeftArrow) { root.sure = false; if (root.chip == 0) { Ui.nav = true; } else { root.chip -= 1; } return true; }
+            if (t == Key.RightArrow) { root.sure = false; if (root.chip == Live.chips.length - 1) { field.take(); } else { root.chip += 1; } return true; }
+            if (t == Key.UpArrow) { if (Theme.top > 0px) { Ui.nav = true; } return true; }
+            if (t == Key.DownArrow) { root.sure = false; if (Live.rows.length > 0) { root.zone = 1; } return true; }
+            if (t == Key.Return) { act(Live.chips[root.chip].id); return true; }
+            return false;
+        }
+        if (Live.grid) {
+            if (t == Key.LeftArrow) { if (!Live.grid-move(-1)) { Ui.nav = true; } return true; }
+            if (t == Key.RightArrow) { Live.grid-move(1); return true; }
+            if (t == Key.F14 || t == Key.PageUp) { Live.grid-jump(-1); return true; }
+            if (t == Key.F15 || t == Key.PageDown) { Live.grid-jump(1); return true; }
+            if (t == Key.Return && Live.rows.length > 0) { Live.grid-press(Live.pick, -1); return true; }
+        }
+        if (t == Key.LeftArrow) { if (root.star) { root.star = false; } else { Ui.nav = true; } return true; }
+        if (t == Key.RightArrow) { root.star = true; return true; }
+        if (t == Key.UpArrow) { if (Live.pick == 0) { root.zone = 0; } else { Live.pick -= 1; reveal(); } return true; }
+        if (t == Key.DownArrow) { Live.pick = max(0, min(Live.rows.length - 1, Live.pick + 1)); reveal(); return true; }
+        if (t == Key.Return && Live.rows.length > 0) { if (root.star) { Live.keep(Live.pick); } else { Live.play(Live.pick); } return true; }
+        if (t == "m" || t == Key.Menu) { Live.keep(Live.pick); return true; }
+        return false;
+    }
+    Text { x: Theme.gutter; y: 30px; text: @tr("TV"); color: Theme.text; font-size: 32px; font-weight: 800; }
+    Text { x: Theme.gutter + 66px; y: 46px; width: parent.width - self.x - field.width - Theme.gutter - 20px; text: Live.note; color: Theme.muted; font-size: 15px; overflow: elide; visible: Live.has; }
+    field := Field {
+        visible: Live.has; x: parent.width - self.width - Theme.gutter; y: 24px; width: min(360px, parent.width * 0.36); placeholder: Live.guided ? @tr("Find a channel or program") : @tr("Find a channel"); text: Live.query;
+        edited(t) => { Live.find(t); }
+        accepted(t) => { root.zone = Live.rows.length > 0 ? 1 : 0; root.grab(); }
+        leave(d) => { root.zone = d && Live.rows.length > 0 ? 1 : 0; root.grab(); }
+    }
+    if Live.has: HorizontalLayout {
+        x: Theme.gutter; y: 92px; height: 36px; width: self.preferred-width; spacing: 10px;
+        for c[i] in Live.chips: Chip { text: c.id == "remove" && root.sure ? @tr("Sure?") : c.name; active: c.active; focused: root.zone == 0 && root.chip == i && !Ui.nav && !field.active; clicked => { root.zone = 0; root.chip = i; root.act(c.id); } }
+    }
+    if Live.grid: Rectangle {
+        x: Theme.gutter; y: 140px; width: parent.width - 2 * Theme.gutter; height: 34px;
+        Text { x: 0; width: 84px; text: Live.day; color: Theme.text; font-size: 15px; font-weight: 700; overflow: elide; }
+        Turn { x: 88px; path: Icons.left; label: @tr("Earlier"); clicked => { Live.grid-jump(-1); } }
+        Turn { x: 124px; path: Icons.clock; label: @tr("Now"); clicked => { Live.grid-jump(0); } }
+        Turn { x: 160px; path: Icons.right; label: @tr("Later"); clicked => { Live.grid-jump(1); } }
+        Hours { x: 214px; width: parent.width - self.x; }
+    }
+    if Live.grid: Rectangle {
+        x: Theme.gutter; y: parent.height - 54px; width: parent.width - 2 * Theme.gutter; height: 44px; border-radius: 14px; background: Theme.surface;
+        Text { x: 16px; width: parent.width - 300px; text: Live.about == "" ? Live.rows[Live.pick].name : Live.about; color: Theme.text; font-size: 15px; font-weight: 600; overflow: elide; }
+        Rectangle {
+            x: parent.width - 270px; width: 270px;
+            hint := Text { x: parent.width - self.width - 16px; text: !Live.later ? @tr("Watch now") : Live.bell ? @tr("Remove reminder") : @tr("Remind me"); color: Theme.ember; font-size: 15px; font-weight: 700; }
+            Icon { x: hint.x - 26px; width: 17px; path: Live.later ? Icons.bell : Icons.play; tint: Theme.ember; }
+            TouchArea { mouse-cursor: pointer; clicked => { Live.grid-press(Live.pick, -1); } }
+        }
+    }
+    list := ListView {
+        visible: Live.has;
+        x: Theme.gutter - 8px; y: Live.grid ? 178px : 144px; width: parent.width - 2 * Theme.gutter + 16px; height: parent.height - self.y - (Live.grid ? 62px : 12px);
+        for c[i] in Live.rows: Rectangle {
+            height: root.row-h;
+            property <bool> on: root.zone == 1 && Live.pick == i && !Ui.nav && !field.active;
+            if Live.grid: Rectangle {
+                Logo { x: 8px; width: 60px; height: 40px; channel: c; }
+                Text { x: 78px; width: 134px; text: c.name; color: on ? Theme.text : Theme.body; font-size: 14px; font-weight: 700; wrap: word-wrap; max-height: 40px; overflow: elide; }
+                Slots { x: 222px; y: 3px; width: parent.width - self.x - 8px; height: parent.height - 6px; channel: c; index: i; on: on; }
+            }
+            if !Live.grid: Rectangle {
+                y: 4px; height: parent.height - 8px; border-radius: 14px; background: ct.has-hover || on ? Theme.raised : Theme.surface;
+                border-width: on && !root.star ? 2px : 0px; border-color: Theme.ember;
+                accessible-role: button; accessible-label: c.name + ". " + c.now; accessible-action-default => { Live.play(i); }
+                ct := TouchArea { mouse-cursor: pointer; clicked => { root.zone = 1; root.star = false; Live.pick = i; Live.play(i); } }
+                Logo { x: 14px; channel: c; }
+                Text { x: 104px; y: c.group == "" ? (parent.height - self.height) / 2 : 14px; width: parent.width * 0.3 - 104px; text: c.name; color: Theme.text; font-size: 16px; font-weight: 700; overflow: elide; }
+                Text { x: 104px; y: 40px; width: parent.width * 0.3 - 104px; text: c.group; color: Theme.muted; font-size: 13px; overflow: elide; }
+                Text { x: parent.width * 0.32; y: c.later ? (parent.height - self.height) / 2 : 14px; width: parent.width * 0.33; text: c.now; color: Theme.text; font-size: 15px; font-weight: 600; overflow: elide; }
+                if c.now != "" && !c.later: Text { x: parent.width * 0.32; y: 40px; width: 96px; text: c.time; color: Theme.muted; font-size: 13px; }
+                if c.now != "" && !c.later: Progress { x: parent.width * 0.32 + 104px; y: 48px; width: parent.width * 0.33 - 104px; value: c.progress; }
+                Text { x: parent.width * 0.68; width: parent.width * 0.32 - 76px; text: c.next; color: Theme.muted; font-size: 14px; overflow: elide; }
+                Rectangle {
+                    x: parent.width - 58px; width: 44px; height: 44px; border-radius: 22px; background: st.has-hover ? #ffffff18 : transparent; border-width: on && root.star ? 2px : 0px; border-color: Theme.ember;
+                    accessible-role: button; accessible-label: c.later ? @tr("Remind me") : c.found ? @tr("Watch now") : @tr("Favorites"); accessible-checked: c.kept || c.bell; accessible-action-default => { Live.keep(i); }
+                    Icon { path: c.found ? (c.later ? Icons.bell : Icons.play) : c.kept ? Icons.star : Icons.star-empty; width: 22px; tint: c.kept || c.bell ? Theme.gold : Theme.muted; }
+                    st := TouchArea { mouse-cursor: pointer; clicked => { Live.keep(i); } }
+                }
+            }
+        }
+    }
+    if Live.loading && Live.rows.length == 0: Spinner { }
+    if Live.has && !Live.loading && Live.rows.length == 0: Text { text: Live.empty; color: Theme.muted; font-size: 17px; }
+    if !Live.has: VerticalLayout {
+        width: min(620px, parent.width - 2 * Theme.gutter); alignment: center; spacing: 18px;
+        HorizontalLayout { alignment: center; Icon { path: Icons.live; width: 58px; tint: Theme.ember; } }
+        Text { text: @tr("Your channels in one place"); color: Theme.text; font-size: 28px; font-weight: 800; horizontal-alignment: center; wrap: word-wrap; }
+        Text { text: @tr("Add your M3U list to see its channels and what’s on now. The app does not include any."); color: Theme.body; font-size: 16px; horizontal-alignment: center; wrap: word-wrap; }
+        HorizontalLayout {
+            alignment: center; spacing: 12px; padding-top: 6px;
+            Button { primary: true; focused: !Ui.nav; icon: Icons.plus; text: Live.busy ? @tr("One moment…") : @tr("Add list"); clicked => { root.asking = 1; } }
+            Button { text: @tr("Choose a file"); clicked => { Import.file(); } }
+        }
+    }
+    if root.asking > 0: AskPanel { what: root.asking; top: 60px; closed => { root.asking = 0; root.grab(); } }
+}
+
+export component TouchLive inherits TouchScreen {
+    property <int> asking; property <bool> sure;
+    title: @tr("TV");
+    back => { if (root.asking > 0) { root.asking = 0; root.grab(); return true; } false }
+    property <length> row-h: Live.grid ? 66px : 84px;
+    property <bool> grid: Live.grid;
+    property <int> hours: root.wide ? 180 : 90;
+    changed hours => { Live.span = root.hours; if (Live.grid) { Live.grid-jump(0); } }
+    changed grid => { Live.span = root.hours; list.content-y = 0px; Live.grid-jump(0); look(); }
+    property <int> top-row: max(0, floor(-list.content-y / root.row-h));
+    property <int> count: ceil(list.height / root.row-h) + 1;
+    function look() { Live.view(root.top-row, root.count); }
+    changed top-row => { look(); }
+    changed count => { look(); }
+    property <bool> reset: Live.reset;
+    changed reset => { list.content-y = 0px; look(); }
+    init => { Live.span = root.hours; list.content-y = Live.pos; if (Live.grid) { Live.grid-jump(0); } look(); }
+    if Live.has: Text { x: 76px; y: root.top + (root.wide ? 2px : 6px); height: 48px; width: parent.width - 92px; vertical-alignment: center; horizontal-alignment: right; text: Live.note; color: Theme.muted; font-size: 13px; overflow: elide; }
+    field := Field { visible: Live.has; x: 16px; y: root.under; width: root.wide ? parent.width * 0.4 : parent.width - 32px; placeholder: Live.guided ? @tr("Find a channel or program") : @tr("Find a channel"); text: Live.query; edited(t) => { Live.find(t); } accepted(t) => { root.grab(); } leave(d) => { root.grab(); } }
+    if Live.has: Strip {
+        x: root.wide ? parent.width * 0.4 + 16px : 0px; width: parent.width - self.x; y: root.under + (root.wide ? 5px : 60px); edge: root.wide ? 8px : 16px;
+        for c in Live.chips: TouchChip {
+            text: c.id == "remove" && root.sure ? @tr("Sure?") : c.name; active: c.active || (c.id == "remove" && root.sure);
+            clicked => {
+                if (c.id == "remove" && !root.sure) { root.sure = true; } else {
+                    root.sure = false;
+                    if (c.id == "add") { root.asking = 1; } else if (c.id == "guide") { root.asking = 2; } else { Live.act(c.id); }
+                }
+            }
+        }
+    }
+    if Live.grid: Rectangle {
+        x: 10px; y: root.under + (root.wide ? 56px : 108px); width: parent.width - 20px; height: 70px;
+        Text { x: 8px; y: 0; width: parent.width - 150px; height: 40px; vertical-alignment: center; text: Live.day; color: Theme.text; font-size: 16px; font-weight: 800; overflow: elide; }
+        Turn { x: parent.width - 134px; y: 0; width: 42px; height: 40px; path: Icons.left; label: @tr("Earlier"); clicked => { Live.grid-jump(-1); } }
+        Turn { x: parent.width - 88px; y: 0; width: 42px; height: 40px; path: Icons.clock; label: @tr("Now"); clicked => { Live.grid-jump(0); } }
+        Turn { x: parent.width - 42px; y: 0; width: 42px; height: 40px; path: Icons.right; label: @tr("Later"); clicked => { Live.grid-jump(1); } }
+        Hours { x: root.wide ? 170px : 74px; y: 44px; width: parent.width - self.x; height: 24px; }
+    }
+    list := ListView {
+        visible: Live.has;
+        x: 10px; y: root.under + (root.wide ? 58px : 110px) + (Live.grid ? 68px : 0px); width: parent.width - 20px; height: parent.height - self.y;
+        changed content-y => { Live.pos = self.content-y; }
+        for c[i] in Live.rows: Rectangle {
+            height: root.row-h;
+            if Live.grid: Rectangle {
+                Logo { x: 0; y: root.wide ? (parent.height - self.height) / 2 : 6px; width: 64px; height: root.wide ? 42px : 34px; channel: c; }
+                Text { x: root.wide ? 74px : 0px; y: root.wide ? 0px : 42px; width: root.wide ? 90px : 68px; height: root.wide ? parent.height : 18px; vertical-alignment: center; text: c.name; color: Theme.body; font-size: root.wide ? 13px : 11px; font-weight: 700; wrap: root.wide ? word-wrap : no-wrap; overflow: elide; }
+                TouchArea { width: root.wide ? 170px : 74px; x: 0; clicked => { Live.play(i); } }
+                Slots { x: root.wide ? 170px : 74px; y: 3px; width: parent.width - self.x; height: parent.height - 6px; channel: c; index: i; }
+            }
+            if !Live.grid: Rectangle {
+                y: 3px; height: parent.height - 6px; border-radius: 14px; background: ct.pressed ? Theme.raised : Theme.surface;
+                accessible-role: button; accessible-label: c.name + ". " + c.now; accessible-action-default => { Live.play(i); }
+                ct := TouchArea { clicked => { Live.play(i); } }
+                Logo { x: 10px; width: 64px; height: 44px; channel: c; }
+                Text { x: 86px; y: c.now != "" ? 9px : c.group != "" || c.next != "" ? 19px : (parent.height - self.height) / 2; width: parent.width - 140px; text: c.name; color: Theme.text; font-size: 15px; font-weight: 700; overflow: elide; }
+                Text { x: 86px; y: c.now != "" ? 30px : 41px; width: parent.width - 140px; text: c.now != "" ? c.now : c.next != "" ? c.next : c.group; color: c.now != "" ? Theme.body : Theme.muted; font-size: 13px; overflow: elide; }
+                if c.now != "": Text { x: 86px; y: 50px; width: parent.width - 140px; text: c.next != "" ? c.next : c.time; color: Theme.muted; font-size: 12px; overflow: elide; }
+                if c.now != "" && !c.later: Progress { x: 86px; y: parent.height - 7px; width: parent.width - 140px; value: c.progress; }
+                Rectangle {
+                    x: parent.width - 50px; width: 50px;
+                    accessible-role: button; accessible-label: c.later ? @tr("Remind me") : c.found ? @tr("Watch now") : @tr("Favorites"); accessible-checked: c.kept || c.bell; accessible-action-default => { Live.keep(i); }
+                    Icon { path: c.found ? (c.later ? Icons.bell : Icons.play) : c.kept ? Icons.star : Icons.star-empty; width: 23px; tint: c.kept || c.bell ? Theme.gold : Theme.muted; }
+                    TouchArea { clicked => { Live.keep(i); } }
+                }
+            }
+        }
+    }
+    if Live.loading && Live.rows.length == 0: Spinner { }
+    if Live.has && !Live.loading && Live.rows.length == 0: Text { y: root.under + 180px; width: parent.width - 40px; horizontal-alignment: center; wrap: word-wrap; text: Live.empty; color: Theme.muted; font-size: 16px; }
+    if !Live.has: VerticalLayout {
+        x: 24px; y: root.under; width: parent.width - 48px; height: parent.height - self.y; alignment: center; spacing: 14px;
+        HorizontalLayout { alignment: center; Icon { path: Icons.live; width: 52px; tint: Theme.ember; } }
+        Text { text: @tr("Your channels in one place"); color: Theme.text; font-size: 23px; font-weight: 800; horizontal-alignment: center; wrap: word-wrap; }
+        Text { text: @tr("Add your M3U list to see its channels and what’s on now. The app does not include any."); color: Theme.body; font-size: 15px; horizontal-alignment: center; wrap: word-wrap; }
+        Wide { primary: true; icon: Icons.plus; text: Live.busy ? @tr("One moment…") : @tr("Add list"); clicked => { root.asking = 1; } }
+        Wide { icon: Icons.list; text: @tr("Choose a file"); clicked => { Import.file(); } }
+    }
+    if root.asking > 0: AskPanel { what: root.asking; top: root.top; closed => { root.asking = 0; root.grab(); } }
+}
+
+// What the channel being watched is showing, over the video.
+export component NowOn inherits Rectangle {
+    in property <length> size: 15px;
+    height: root.size * 3.9;
+    Text { x: 0; y: 0; width: parent.width; text: Live.on.now; color: Theme.text; font-size: root.size * 1.15; font-weight: 700; overflow: elide; }
+    time := Text { x: 0; y: root.size * 1.65; text: Live.on.time; color: Theme.soft; font-size: root.size * 0.87; font-weight: 600; }
+    Progress { x: time.width + 12px; y: root.size * 2.1; width: min(320px, parent.width - self.x); value: Live.on.progress; }
+    Text { x: 0; y: root.size * 2.9; width: parent.width; text: Live.on.next; color: Theme.soft; font-size: root.size * 0.87; overflow: elide; }
+}
+
+// Quick list for changing channel without stopping the video.
+export component ChannelPanel inherits Rectangle {
+    in property <int> pick: -1;
+    callback picked(int);
+    property <length> row-h: 62px;
+    property <int> top-row: max(0, floor(-list.content-y / root.row-h));
+    property <int> count: ceil(list.height / root.row-h) + 1;
+    function look() { Live.view(root.top-row, root.count); }
+    function reveal(i: int) { list.content-y = min(0px, max(-i * root.row-h + (list.height - root.row-h) / 2, list.height - Live.rows.length * root.row-h)); }
+    changed top-row => { look(); }
+    changed count => { reveal(max(0, root.pick >= 0 ? root.pick : Live.at)); look(); }
+    changed pick => { if (root.pick >= 0) { reveal(root.pick); } }
+    init => { reveal(max(0, Live.at)); look(); }
+    list := ListView {
+        for c[i] in Live.rows: Rectangle {
+            height: root.row-h;
+            Rectangle {
+                y: 2px; height: parent.height - 4px; border-radius: 12px; background: root.pick == i ? #ffffff26 : ct.pressed || ct.has-hover ? #ffffff14 : transparent;
+                accessible-role: button; accessible-label: c.name + ". " + c.now; accessible-action-default => { root.picked(i); }
+                ct := TouchArea { mouse-cursor: pointer; clicked => { root.picked(i); } }
+                Logo { x: 8px; width: 58px; height: 40px; channel: c; }
+                Text { x: 78px; y: c.now == "" ? (parent.height - self.height) / 2 : 9px; width: parent.width - 90px; text: c.name; color: Live.at == i ? Theme.ember : Theme.text; font-size: 15px; font-weight: 700; overflow: elide; }
+                if c.now != "": Text { x: 78px; y: 30px; width: parent.width - 90px; text: c.now; color: Theme.soft; font-size: 13px; overflow: elide; }
+                if c.now != "" && !c.later: Progress { x: 78px; y: parent.height - 7px; width: parent.width - 100px; value: c.progress; }
+            }
+        }
+    }
+}

@@ -1,0 +1,31 @@
+import { Theme } from "theme.slint";
+import { Page, Ui, Lists, Browse, Services, Pin, Account, CardMenu, Pair, Report, Welcome, Choose, Room, Summary, RemotePad, Market, Import, Fix, Avatars } from "backend.slint";
+
+// Base of every screen: gets the keyboard focus back on returning from the side menu.
+export component Screen inherits Rectangle {
+    in property <bool> nav: Ui.nav;
+    in property <bool> grab-on-open: true;
+    callback key(string) -> bool;
+    // What the screen reader says on moving.
+    in property <string> spoken;
+    public function grab() { scope.focus(); }
+    background: Theme.bg;
+    callback entered();
+    // When the lists panel closes the focus goes back to the screen.
+    in property <bool> covered: Fix.open || Lists.open || Browse.open || Services.open || Pin.open || Account.open || CardMenu.open || Pair.open || Report.open || Welcome.open || Choose.open || Room.open || Summary.open || RemotePad.open || Market.open || Import.open || Avatars.open;
+    changed covered => { if (!self.covered && !Ui.nav) { scope.focus(); } }
+    changed nav => { if (!self.nav) { if (root.grab-on-open) { scope.focus(); } else { root.entered(); } } }
+    init => { if (!Ui.nav && root.grab-on-open) { scope.focus(); } }
+    scope := FocusScope {
+        width: 0px; height: 0px;
+        accessible-role: groupbox; accessible-label: root.spoken; accessible-live-region: polite;
+        key-pressed(e) => {
+            // Search key on the remote.
+            if (e.text == Key.F17) { Ui.go(Page.search); return accept; }
+            if (root.key(e.text)) { return accept; }
+            if (e.text == Key.Escape || e.text == Key.Backspace || e.text == Key.Back) { Ui.back(); return accept; }
+            reject
+        }
+    }
+    @children
+}

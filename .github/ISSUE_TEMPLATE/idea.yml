@@ -1,0 +1,7 @@
+name: Idea
+description: Something that would improve Fosfo
+labels: [enhancement]
+body:
+  - type: textarea
+    attributes: { label: What you would like and what for }
+    validations: { required: true }

@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Fosfo account</title>
+<meta name="description" content="Sign in to your Fosfo account to see your library and what you left half-watched.">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#04100a">
+<link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="stylesheet" href="common.css"><link rel="stylesheet" href="account.css">
+</head><body><div class="in">
+<header><a class="logo" href="index.html"><svg viewBox="0 0 60 64" aria-hidden="true"><g stroke="currentColor" stroke-linecap="round" stroke-width="6.5"><path d="M4 5h2M4 14h17M4 23h32M4 32h49M4 41h32M4 50h17M4 59h2"/></g></svg>fosfo</a><nav><button id="lang" type="button">Español</button></nav></header>
+<main>
+<noscript><p>This page needs JavaScript: your password is turned into a key on your device and never leaves it.</p></noscript>
+<section class="card" id="signin" hidden><h1 data-es="Entra en tu cuenta">Sign in to your account</h1>
+<p class="soft" data-es="La misma que usas en la aplicación. Aquí ves tu biblioteca y lo que dejaste a medias; para reproducir, abre Fosfo.">The same one you use in the app. Here you can see your library and what you left half-watched. To play it, open Fosfo.</p>
+<form data-f="signin"><label><span data-es="Correo">Email</span><input name="email" type="email" autocomplete="username" required></label>
+<label><span data-es="Contraseña">Password</span><input name="password" type="password" autocomplete="current-password" required></label>
+<p class="error" role="alert"></p><button class="btn" data-es="Entrar">Sign in</button></form>
+<p><button class="link" type="button" data-go="forgot" data-es="He olvidado la contraseña">I forgot my password</button></p>
+<div class="newhere" data-signup><h2 data-es="¿Aún no tienes cuenta?">New to Fosfo?</h2><button class="ghost" type="button" data-go="signup" data-es="Crear una cuenta">Create an account</button></div></section>
+<section class="card" id="signup" hidden><h1 data-es="Crea tu cuenta">Create your account</h1>
+<p class="soft" data-es="Es gratis. La necesitas para usar Fosfo y mantiene tus aparatos al día. Si olvidas la contraseña, tendrás que volver a poner tus addons y claves.">It is free. You need it to use Fosfo, and it keeps your devices in sync. If you forget your password, you will have to add your add-ons and keys again.</p>
+<form data-f="signup"><label><span data-es="Correo">Email</span><input name="email" type="email" autocomplete="username" required></label>
+<label><span data-es="Contraseña (10 caracteres o más)">Password (10 characters or more)</span><input name="password" type="password" autocomplete="new-password" minlength="10" required></label>
+<label class="check"><input name="age" type="checkbox" required><span data-es="Tengo al menos 14 años y he leído la <a href='privacy.html'>privacidad</a>">I am at least 14 and I have read the <a href="privacy.html">privacy policy</a></span></label>
+<p class="error" role="alert"></p><button class="btn" data-es="Crear cuenta">Create account</button></form>
+<p><button class="link" type="button" data-go="signin" data-es="Ya tengo cuenta">I already have an account</button></p></section>
+<section class="card" id="forgot" hidden><h1 data-es="Cambia la contraseña">Reset your password</h1>
+<p class="soft" data-es="Te enviaremos un código al correo. Tu biblioteca y tu historial se quedan, pero los addons y claves guardados en la cuenta se borran: están cifrados con la contraseña anterior.">We will email you a code. Your library and history stay, but the add-ons and keys saved in the account are deleted, because they are encrypted with your old password.</p>
+<form data-f="forgot"><label><span data-es="Correo">Email</span><input name="email" type="email" autocomplete="username" required></label>
+<p class="error" role="alert"></p><button class="btn" data-es="Enviar el código">Send the code</button></form>
+<p><button class="link" type="button" data-go="signin" data-es="Volver">Back</button></p></section>
+<section class="card" id="code" hidden><h1 data-es="Mira tu correo">Check your email</h1>
+<p class="soft" data-es="Si ese correo es correcto, llegará un código de 6 cifras. Mira también en el correo no deseado.">If that address is right, a 6-digit code is on its way. Check your spam folder too.</p>
+<form data-f="code"><label><span data-es="Código">Code</span><input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="\s*[0-9]{6}\s*" maxlength="8" required></label>
+<label id="newpass"><span data-es="Contraseña nueva (10 caracteres o más)">New password (10 characters or more)</span><input name="password" type="password" autocomplete="new-password" minlength="10"></label>
+<p class="error" role="alert"></p><button class="btn" data-es="Continuar">Continue</button></form>
+<p><button class="link" type="button" data-go="signin" data-es="Volver">Back</button></p></section>
+<section id="account" hidden><div class="bar"><div><h1 data-es="Tu cuenta">Your account</h1><p class="soft" id="who"></p></div><button class="ghost" type="button" id="signout" data-es="Cerrar sesión">Sign out</button></div>
+<p class="done" id="notice" role="status"></p>
+<section id="plan" hidden></section>
+<div id="profiles" class="profiles" role="group" aria-label="Profiles" data-es-label="Perfiles"></div><div id="rows"></div>
+<details><summary data-es="Seguridad y borrar la cuenta">Security and deleting your account</summary>
+<p data-es="¿Has perdido un aparato? Cierra la sesión en todos, también en este.">Lost a device? Sign out of all of them, including this one.</p>
+<p><button class="ghost" type="button" id="everywhere" data-es="Cerrar en todos los aparatos">Sign out everywhere</button></p>
+<p data-es="Borrar la cuenta elimina de nuestro servidor todo lo que guarda. Lo que ya está en tus aparatos se queda. No se puede deshacer.">Deleting your account removes everything our server keeps. What is already on your devices stays there. This cannot be undone.</p>
+<form data-f="delete"><label><span data-es="Contraseña">Password</span><input name="password" type="password" autocomplete="current-password" required></label><p class="error" role="alert"></p><button class="ghost danger" data-es="Borrar mi cuenta para siempre">Delete my account for good</button></form></details></section>
+</main></div>
+<footer><div class="in"><span>Fosfo</span><span></span><nav><a href="index.html" data-es="Volver a la portada">Back to the home page</a><a href="legal.html" data-es="Aviso legal">Legal notice</a><a href="terms.html" data-es="Condiciones de venta">Terms of sale</a><a href="privacy.html" data-es="Privacidad">Privacy</a></nav></div></footer>
+<script src="common.js"></script><script src="account.js"></script></body></html>

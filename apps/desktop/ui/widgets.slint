@@ -1,0 +1,241 @@
+import { Theme, Icons } from "theme.slint";
+import { Tag, Face, Flag, Ui, Avatars, Episode } from "backend.slint";
+
+export component Icon inherits Path {
+    in property <string> path;
+    in property <color> tint: Theme.text;
+    width: 22px; height: self.width;
+    viewbox-width: 24; viewbox-height: 24;
+    commands: root.path; fill: root.tint; stroke-width: 0px; fill-rule: evenodd;
+}
+
+// IMDb rating over a poster.
+export component Score inherits Rectangle {
+    in property <string> rating;
+    width: note.preferred-width + 14px; height: 23px; border-radius: 8px; background: Theme.note;
+    note := Text { text: "★ " + root.rating; color: Theme.gold; font-size: 12px; font-weight: 700; }
+}
+
+// Cast: faces, names and characters in a strip that scrolls sideways.
+export component Faces inherits Rectangle {
+    in property <[Face]> faces;
+    // The one chosen with the keyboard or remote; -1 if none.
+    in property <int> pick: -1;
+    // Margin at the sides: the strip reaches the edge.
+    in property <length> edge;
+    callback chosen(int);
+    property <length> step: 98px;
+    height: 138px; clip: true;
+    changed pick => { if (root.pick >= 0) { strip.content-x = min(0px, max(-root.pick * root.step + (strip.width - root.step) / 2, strip.width - strip.content-width)); } }
+    strip := Flickable {
+        content-width: max(self.width, 2 * root.edge + root.faces.length * root.step); content-height: self.height;
+        for f[i] in root.faces: Rectangle {
+            x: root.edge + i * root.step; y: 0; width: root.step - 8px;
+            accessible-role: button; accessible-label: f.name + (f.role == "" ? "" : ", " + f.role); accessible-action-default => { root.chosen(i); }
+            Rectangle { y: 0; width: 80px; height: 80px; border-radius: 40px; background: Theme.accent; opacity: root.pick == i ? 1 : face.has-hover ? 0.5 : 0; }
+            Rectangle {
+                y: 4px; width: 72px; height: 72px; border-radius: 36px; clip: true; background: Theme.raised;
+                Text { text: f.letter; color: Theme.muted; font-size: 26px; font-weight: 700; }
+                Image { width: 100%; height: 100%; source: f.image; image-fit: cover; vertical-alignment: top; }
+            }
+            Text { x: 0; y: 84px; width: parent.width; height: 34px; text: f.name; color: Theme.text; font-size: 12px; font-weight: 600; horizontal-alignment: center; vertical-alignment: top; wrap: word-wrap; overflow: elide; }
+            Text { x: 0; y: 119px; width: parent.width; text: f.role; color: Theme.muted; font-size: 11px; horizontal-alignment: center; overflow: elide; }
+            face := TouchArea { mouse-cursor: pointer; clicked => { root.chosen(i); } }
+        }
+    }
+}
+
+export component RoundButton inherits Rectangle {
+    in property <string> icon;
+    in property <bool> primary;
+    in property <bool> focused;
+    in property <string> label;
+    callback clicked;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => { root.clicked(); }
+    width: root.primary ? 64px : 48px; height: self.width;
+    border-radius: self.width / 2;
+    background: root.primary ? Theme.accent : (touch.has-hover ? #ffffff38 : #ffffff1c);
+    border-width: root.focused ? 3px : 0px;
+    border-color: Theme.text;
+    Icon { path: root.icon; width: root.primary ? 28px : 20px; tint: root.primary ? Theme.on-accent : Theme.text; }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+export component Button inherits Rectangle {
+    in property <string> text;
+    in property <string> icon;
+    in property <bool> primary;
+    in property <bool> focused;
+    callback clicked;
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-action-default => { root.clicked(); }
+    height: 46px;
+    min-width: row.preferred-width;
+    border-radius: 23px;
+    background: root.primary ? Theme.accent : (touch.has-hover ? #ffffff30 : #ffffff18);
+    border-width: root.focused ? 3px : 0px;
+    border-color: root.primary ? Theme.text : Theme.ember;
+    row := HorizontalLayout {
+        padding-left: 22px; padding-right: 24px; spacing: 10px;
+        alignment: center;
+        if root.icon != "": VerticalLayout { alignment: center; Icon { path: root.icon; width: 18px; tint: root.primary ? Theme.on-accent : Theme.text; } }
+        Text { text: root.text; color: root.primary ? Theme.on-accent : Theme.text; font-size: 15px; font-weight: 700; vertical-alignment: center; }
+    }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+export component Chip inherits Rectangle {
+    in property <string> text;
+    in property <bool> active;
+    in property <bool> focused;
+    callback clicked;
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-action-default => { root.clicked(); }
+    height: 36px;
+    min-width: label.preferred-width + 32px;
+    border-radius: 18px;
+    background: root.active ? Theme.ember.with-alpha(0.22) : (touch.has-hover ? #ffffff26 : #ffffff12);
+    border-width: root.focused ? 2px : 0px;
+    border-color: Theme.ember;
+    label := Text { text: root.text; color: root.active ? Theme.gold : Theme.text; font-size: 14px; font-weight: 600; }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+// tone: 0 neutral, 1 preferred language, 2 another language, 3 quality
+component FlagMark inherits Rectangle {
+    in property <Flag> flag;
+    in property <length> size;
+    property <bool> drawn: flag.image.width > 0;
+    width: (drawn ? size : 0px) + (flag.text == "" ? 0px : words.preferred-width + (drawn ? 4px : 0px)); height: size;
+    accessible-role: image; accessible-label: flag.name == "" ? flag.text : flag.name;
+    if drawn: Rectangle {
+        x: 0; width: root.size; height: root.size; border-radius: self.width / 2; background: flag.mine ? Theme.text : transparent;
+        Image { source: flag.image; width: parent.width - (flag.mine ? 4px : 2px); height: self.width; }
+    }
+    words := Text { x: parent.width - self.width; text: flag.text; color: Theme.text; font-size: root.size * 0.58; font-weight: 700; }
+}
+// Language flags: those with the speaker are audio and those with the speech bubble, subtitles.
+export component Flags inherits HorizontalLayout {
+    in property <[Flag]> audio;
+    in property <[Flag]> subs;
+    in property <length> size: 22px;
+    // Without speaker or bubble, when it is already known what they are for.
+    in property <bool> bare;
+    spacing: 5px;
+    if root.audio.length > 0 && !root.bare: Rectangle { width: root.size * 0.8; Icon { path: Icons.sound; width: parent.width; tint: Theme.muted; } }
+    for f in root.audio: Rectangle { width: am.width; am := FlagMark { flag: f; size: root.size; } }
+    if root.audio.length > 0 && root.subs.length > 0: Rectangle { width: 4px; }
+    if root.subs.length > 0 && !root.bare: Rectangle { width: root.size * 0.86; Icon { path: Icons.tracks; width: parent.width; tint: Theme.muted; } }
+    for f in root.subs: Rectangle { width: sm.width; sm := FlagMark { flag: f; size: root.size; } }
+}
+
+// A person's picture, or the initial of their name.
+export component Avatar inherits Rectangle {
+    in property <int> avatar; in property <string> initial; in property <int> hue; in property <bool> picked;
+    property <[color]> colors: Theme.people;
+    border-radius: self.width / 2; background: root.avatar > 0 ? transparent : root.colors[mod(root.hue, 6)];
+    if root.avatar > 0: Image { width: 100%; height: 100%; source: Avatars.all[root.avatar - 1]; image-fit: contain; }
+    if root.avatar <= 0: Text { text: root.initial; color: Theme.on-accent; font-size: root.width * 0.42; font-weight: 800; }
+    // Outside the picture, so that it stands out whatever its colour is.
+    if root.picked: Rectangle { x: -5px; y: -5px; width: parent.width + 10px; height: parent.height + 10px; border-radius: self.width / 2; border-width: 3px; border-color: Theme.text; }
+}
+
+export component Badge inherits Rectangle {
+    in property <Tag> tag;
+    height: 24px;
+    width: label.preferred-width + 16px;
+    border-radius: 7px;
+    background: tag.tone == 1 ? Theme.ember : tag.tone == 2 ? #ffffff24 : tag.tone == 3 ? Theme.gold.with-alpha(0.18) : #ffffff10;
+    label := Text { text: tag.text; font-size: 12px; font-weight: 700; color: tag.tone == 1 ? Theme.on-accent : tag.tone == 3 ? Theme.gold : tag.tone == 2 ? Theme.text : Theme.muted; }
+}
+
+export component Field inherits Rectangle {
+    in property <string> placeholder;
+    in property <bool> secret;
+    in-out property <string> text <=> input.text;
+    out property <bool> active: input.has-focus || hold.has-focus;
+    // On a TV, Back is left to the system, which closes the app. Otherwise it leaves the field, like Escape.
+    in property <bool> exits;
+    callback accepted(string);
+    callback edited(string);
+    callback leave(bool);
+    // Goes to the field. On a TV it is only marked, because the keyboard covers the whole screen.
+    public function take() { if (Ui.tv) { hold.focus(); } else { root.write(); } }
+    // Goes to the field and opens the keyboard.
+    public function write() { input.focus(); input.select-all(); }
+    public function paste() { input.select-all(); input.paste(); }
+    height: 50px;
+    border-radius: 25px;
+    background: Theme.surface;
+    border-width: 2px;
+    border-color: root.active ? Theme.ember : #ffffff14;
+    clip: true;
+    TouchArea { mouse-cursor: MouseCursor.text; clicked => { input.focus(); } }
+    hold := FocusScope {
+        width: 0px; height: 0px;
+        key-pressed(e) => {
+            if (e.text == Key.Return) { root.write(); return accept; }
+            if (e.text == Key.DownArrow) { root.leave(true); return accept; }
+            if (e.text == Key.UpArrow || e.text == Key.Escape || (e.text == Key.Back && !root.exits)) { root.leave(false); return accept; }
+            if (e.text == Key.LeftArrow || e.text == Key.RightArrow) { return accept; }
+            reject
+        }
+    }
+    if input.text == "": Text { x: 22px; width: parent.width - 44px; text: root.placeholder; color: Theme.muted; font-size: 16px; overflow: elide; }
+    input := TextInput {
+        x: 22px; width: parent.width - 44px; height: 100%;
+        vertical-alignment: center; single-line: true;
+        input-type: root.secret ? InputType.password : InputType.text;
+        accessible-label: root.placeholder;
+        color: Theme.text; font-size: 16px;
+        selection-background-color: Theme.ember; selection-foreground-color: Theme.on-accent;
+        changed has-focus => { Ui.typing = self.has-focus; }
+        // On a TV, the keyboard closes unless the screen has moved on to another field.
+        accepted => { root.accepted(self.text); if (Ui.tv && self.has-focus) { hold.focus(); } }
+        edited => { root.edited(self.text); }
+        key-pressed(e) => {
+            if (e.text == Key.DownArrow) { root.leave(true); return accept; }
+            if (e.text == Key.UpArrow || e.text == Key.Escape) { root.leave(false); return accept; }
+            // The keyboard is already closed: from here Back works as when the field is only marked.
+            if (Ui.tv && e.text == Key.Back && !root.exits) { hold.focus(); return accept; }
+            reject
+        }
+    }
+}
+
+// Picture of an episode, with its number and how much has been watched. Without a picture, only the number.
+export component Still inherits Rectangle {
+    in property <Episode> episode;
+    property <bool> bare: root.episode.image.width == 0;
+    border-radius: 10px; clip: true; background: Theme.raised;
+    if !root.bare: Image { width: 100%; height: 100%; source: root.episode.image; image-fit: cover; opacity: root.episode.watched ? 0.45 : 1; }
+    if root.bare: Text { text: root.episode.number; color: root.episode.watched ? Theme.muted : Theme.gold; font-size: 22px; font-weight: 800; }
+    if !root.bare: Rectangle {
+        x: 6px; y: parent.height - self.height - 8px; width: max(24px, number.preferred-width + 12px); height: 22px; border-radius: 7px; background: #000000b0;
+        number := Text { text: root.episode.number; color: root.episode.watched ? Theme.muted : Theme.gold; font-size: 14px; font-weight: 800; }
+    }
+    if root.episode.progress > 0: Rectangle { y: parent.height - 4px; height: 4px; background: #00000080; Rectangle { x: 0; width: parent.width * root.episode.progress; background: Theme.accent; } }
+}
+
+// How many covers there are and which is shown.
+export component Dots inherits HorizontalLayout {
+    in property <int> count; in property <int> at;
+    spacing: 6px; alignment: start;
+    for i in root.count: Rectangle { width: i == root.at ? 20px : 6px; height: 6px; border-radius: 3px; background: i == root.at ? Theme.ember : #ffffff50; animate width { duration: Theme.smooth; } }
+}
+
+export component Spinner inherits Rectangle {
+    width: 44px; height: 44px;
+    property <angle> turn: 360deg * mod(animation-tick() / 1.1s, 1);
+    Path {
+        viewbox-width: 48; viewbox-height: 48;
+        commands: "M24 4 A20 20 0 0 1 44 24";
+        stroke: Theme.ember; stroke-width: 4px; stroke-line-cap: round;
+        transform-rotation: root.turn;
+        width: 100%; height: 100%;
+    }
+}

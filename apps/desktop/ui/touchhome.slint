@@ -1,0 +1,74 @@
+import { Theme, Icons } from "theme.slint";
+import { Icon, Button, RoundButton, Spinner, Dots } from "widgets.slint";
+import { TouchScreen, Shelves } from "touchbase.slint";
+import { Page, Ui, Catalog } from "backend.slint";
+
+// Home and bottom bar on phones.
+export component TouchHome inherits TouchScreen {
+    property <length> hero-h: root.wide ? root.height * 0.72 : min(root.width * 1.12, root.height * 0.56);
+    Shelves {
+        page: Page.home; rails: Catalog.home; lead: root.hero-h; pos <=> Catalog.home-pos;
+        Rectangle {
+            clip: true;
+            Image { width: 100%; height: 100%; source: Catalog.hero; image-fit: cover; opacity: Catalog.hero-shown == Catalog.hero-id ? 1 : 0; animate opacity { duration: Theme.smooth; } }
+            Rectangle { y: 0; height: root.top + 70px; background: @linear-gradient(180deg, #000000a0 0%, #00000000 100%); }
+            Rectangle { y: parent.height - self.height; height: 75%; background: @linear-gradient(0deg, Theme.bg 0%, Theme.bg.with-alpha(0.75) 35%, Theme.clear 100%); }
+            if root.wide: Rectangle { x: 0; width: 65%; background: @linear-gradient(90deg, Theme.bg.with-alpha(0.85) 0%, Theme.clear 100%); }
+            // Sideways changes cover; up and down moves the page.
+            SwipeGestureHandler {
+                handle-swipe-left: true; handle-swipe-right: true;
+                swiped => { Catalog.turn(self.current-position.x < self.pressed-position.x ? 1 : -1); }
+                TouchArea { clicked => { Catalog.open-hero(); } }
+            }
+            VerticalLayout {
+                x: 16px; y: parent.height - self.preferred-height - 8px; width: root.wide ? parent.width * 0.6 : parent.width - 32px; height: self.preferred-height; spacing: 6px;
+                if Catalog.hero-year != "": Text { text: Catalog.hero-year; color: Theme.gold; font-size: 13px; font-weight: 700; overflow: elide; }
+                Text { text: Catalog.hero-title; color: Theme.text; font-size: root.wide ? 28px : 32px; font-weight: 800; wrap: word-wrap; overflow: elide; max-height: 84px; }
+                Text { text: Catalog.hero-text; color: Theme.soft; font-size: 14px; wrap: word-wrap; overflow: elide; height: min(self.preferred-height, 38px); }
+                if Catalog.home.length > 0: HorizontalLayout { padding-top: 6px; alignment: start; Button { primary: true; icon: Icons.play; text: @tr("View details"); clicked => { Catalog.open-hero(); } } }
+                if Catalog.lead-count > 1: HorizontalLayout { padding-top: 4px; alignment: start; Dots { count: Catalog.lead-count; at: Catalog.lead-at; } }
+            }
+            RoundButton { x: parent.width - self.width - 14px; y: root.top + 8px; width: 42px; background: #00000080; icon: Icons.profile; label: @tr("Profiles"); clicked => { Ui.go(Page.profiles); } }
+        }
+    }
+    // So that the time and battery can be read over the posters.
+    Rectangle { y: 0; height: root.top; background: Theme.bg.with-alpha(0.8); visible: Catalog.home-pos < -40px; }
+    if Catalog.home.length == 0: VerticalLayout {
+        alignment: center;
+        HorizontalLayout { alignment: center; if Catalog.loading: Spinner {} if !Catalog.loading: Button { text: @tr("Retry"); primary: true; clicked => { Ui.go(Page.home); } } }
+    }
+}
+
+export component TabBar inherits Rectangle {
+    in property <length> bottom; in property <bool> wide;
+    property <[{icon: string, label: string, page: Page}]> items: Ui.kids ? [
+        { icon: Icons.home, label: @tr("Home"), page: Page.home },
+        { icon: Icons.explore, label: @tr("Explore"), page: Page.browse },
+        { icon: Icons.search, label: @tr("Search"), page: Page.search },
+        { icon: Icons.library, label: @tr("Library"), page: Page.library },
+        { icon: Icons.more, label: @tr("More"), page: Page.more },
+    ] : [
+        { icon: Icons.home, label: @tr("Home"), page: Page.home },
+        { icon: Icons.explore, label: @tr("Explore"), page: Page.browse },
+        { icon: Icons.search, label: @tr("Search"), page: Page.search },
+        { icon: Icons.live, label: @tr("TV"), page: Page.tv },
+        { icon: Icons.library, label: @tr("Library"), page: Page.library },
+        { icon: Icons.more, label: @tr("More"), page: Page.more },
+    ];
+    pure function under-more(p: Page) -> bool { return p == Page.more || p == Page.profiles || p == Page.downloads || p == Page.addons || p == Page.settings || p == Page.calendar; }
+    background: Theme.bar;
+    TouchArea {}
+    Rectangle { y: 0; height: 1px; background: #ffffff14; }
+    for item[i] in root.items: Rectangle {
+        x: i * root.width / root.items.length; y: 0; width: root.width / root.items.length; height: root.height - root.bottom;
+        property <bool> here: Ui.page == item.page || (item.page == Page.more && root.under-more(Ui.page));
+        accessible-role: button; accessible-label: item.label; accessible-action-default => { Ui.go(item.page); }
+        Rectangle { y: root.wide ? 6px : 7px; width: root.wide ? min(parent.width - 8px, 124px) : min(58px, parent.width - 4px); height: root.wide ? parent.height - 12px : 30px; border-radius: self.height / 2; background: here ? Theme.ember.with-alpha(0.22) : bt.pressed ? #ffffff18 : transparent; }
+        Icon { x: root.wide ? (parent.width - self.width - 8px - label.preferred-width) / 2 : (parent.width - self.width) / 2; y: root.wide ? (parent.height - self.height) / 2 : 10px; width: 24px; path: item.icon; tint: here ? Theme.ember : Theme.faint; }
+        label := Text {
+            x: root.wide ? (parent.width + 32px - self.preferred-width) / 2 : 2px; y: root.wide ? (parent.height - self.height) / 2 : 41px; width: root.wide ? self.preferred-width : parent.width - 4px;
+            horizontal-alignment: center; text: item.label; color: here ? Theme.text : Theme.faint; font-size: root.wide ? 13px : 12px; font-weight: 600; overflow: elide;
+        }
+        bt := TouchArea { clicked => { Ui.go(item.page); } }
+    }
+}

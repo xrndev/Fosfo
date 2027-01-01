@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Question or help
+    url: https://t.me/+e7Mlw0tESHMzNTU0
+    about: Ask in the Telegram group. Issues are for bugs, ideas and tests
+  - name: Security problem
+    url: https://github.com/xrndev/Fosfo/security/advisories/new
+    about: Report it in private, never in an issue

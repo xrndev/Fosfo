@@ -1,0 +1,56 @@
+import { ListView } from "std-widgets.slint";
+import { Theme, Icons } from "theme.slint";
+import { Icon, Button, Field, Spinner } from "widgets.slint";
+import { Sheet } from "panels.slint";
+import { Ui, Fix } from "backend.slint";
+
+// Which title a user's file is: it is searched for and chosen.
+export component FixPanel inherits Sheet {
+    // -2 field, -1 buttons, from 0 what was found
+    property <int> pick: -1;
+    property <int> side;
+    property <length> row-h: 84px;
+    title: @tr("What is this file?");
+    spoken: root.pick >= 0 ? Fix.rows[root.pick].title + ". " + Fix.rows[root.pick].detail : root.side == 0 ? @tr("Leave it as a file") : @tr("Detect automatically");
+    card-w: 640px; card-h: 640px;
+    takes-keys: true;
+    close => { Fix.open = false; }
+    function reveal() { list.content-y = min(0px, max(-root.pick * root.row-h + (list.height - root.row-h) / 2, list.height - Fix.rows.length * root.row-h)); }
+    key(t) => {
+        if (t == Key.UpArrow) { if (root.pick > 0) { root.pick -= 1; reveal(); } else if (root.pick == 0) { root.pick = -1; } else { field.take(); } }
+        if (t == Key.DownArrow) { if (root.pick < Fix.rows.length - 1) { root.pick += 1; reveal(); } }
+        if (root.pick == -1 && t == Key.LeftArrow) { root.side = 0; }
+        if (root.pick == -1 && t == Key.RightArrow && Fix.fixed) { root.side = 1; }
+        if (t == Key.Return) { Fix.choose(root.pick >= 0 ? root.pick : -1 - root.side); }
+    }
+    property <int> found: Fix.rows.length;
+    changed found => { list.content-y = 0px; if (!field.active) { root.pick = root.found > 0 ? 0 : -1; } }
+    Text { x: 28px; y: 58px; width: root.in-w - 56px; text: Fix.file; color: Theme.muted; font-size: 14px; overflow: elide; }
+    field := Field {
+        x: 24px; y: 88px; width: root.in-w - 48px; placeholder: @tr("Search the title or paste its IMDb link"); text: Fix.query;
+        accepted(t) => { root.pick = -1; Fix.find(t); root.grab(); }
+        leave(d) => { root.pick = d ? -1 : root.pick; root.grab(); }
+    }
+    HorizontalLayout {
+        x: 24px; y: 150px; width: root.in-w - 48px; height: 44px; spacing: 10px; alignment: start;
+        Button { text: @tr("Leave it as a file"); focused: root.pick == -1 && root.side == 0 && !field.active && !Ui.touch; clicked => { Fix.choose(-1); } }
+        if Fix.fixed: Button { text: @tr("Detect automatically"); focused: root.pick == -1 && root.side == 1 && !field.active && !Ui.touch; clicked => { Fix.choose(-2); } }
+    }
+    list := ListView {
+        x: 14px; y: 206px; width: root.in-w - 28px; height: root.in-h - self.y - 14px;
+        for r[i] in Fix.rows: Rectangle {
+            height: root.row-h;
+            Rectangle {
+                y: 2px; height: parent.height - 4px; border-radius: 14px; background: root.pick == i && !field.active && !Ui.touch ? Theme.raised : ta.pressed || ta.has-hover ? Theme.hover : transparent;
+                accessible-role: button; accessible-label: r.title + ". " + r.detail; accessible-action-default => { Fix.choose(i); }
+                Rectangle { x: 10px; width: 46px; height: 69px; border-radius: 6px; clip: true; background: Theme.raised; Image { width: 100%; height: 100%; source: r.image; image-fit: cover; } }
+                Text { x: 72px; y: 17px; width: parent.width - 116px; text: r.title; color: Theme.text; font-size: 17px; font-weight: 700; overflow: elide; }
+                Text { x: 72px; y: 43px; width: parent.width - 116px; text: r.detail; color: Theme.muted; font-size: 14px; overflow: elide; }
+                if r.now: Icon { x: parent.width - 34px; width: 20px; path: Icons.check; tint: Theme.ember; }
+                ta := TouchArea { mouse-cursor: pointer; clicked => { Fix.choose(i); } }
+            }
+        }
+    }
+    if Fix.loading: Spinner { y: 290px; }
+    if !Fix.loading && Fix.rows.length == 0: Text { y: 290px; text: @tr("No results"); color: Theme.muted; font-size: 16px; }
+}

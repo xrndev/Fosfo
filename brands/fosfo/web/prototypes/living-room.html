@@ -1,0 +1,113 @@
+<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Fosfo salón</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gabarito:wght@400;500;700&display=swap">
+<style>
+*{box-sizing:border-box;min-width:0}html{scroll-behavior:smooth;background:#04100a}
+body{margin:0;color-scheme:dark;background:#04100a;color:#e8f6ec;font:17px/1.5 Gabarito,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,p{margin:0}h1,h2{font-weight:700;letter-spacing:-.02em;line-height:1.05;text-wrap:balance}h2{font-size:clamp(32px,4.4vw,50px)}h3{font-size:23px;font-weight:700;line-height:1.2}
+a{color:inherit;text-decoration:none}button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}:focus-visible{outline:3px solid #93f5b5;outline-offset:3px;border-radius:8px}
+.in{max-width:1200px;margin:auto;padding-inline:max(16px,3vw)}
+.logo{display:flex;align-items:center;gap:10px;font-size:29px;font-weight:700;letter-spacing:-.04em}.logo svg{height:27px;width:25px;color:#93f5b5}
+.btn{display:inline-flex;align-items:center;min-height:52px;padding:0 26px;border-radius:14px;background:#93f5b5;color:#052013;font-weight:700}.btn:hover{background:#c2ffd6}
+#cuarto{position:relative;height:min(860px,100svh);min-height:640px;overflow:hidden;background:#04100a}
+#cuarto>svg{position:absolute;inset:0;width:100%;height:100%}
+#cuarto header{position:relative;display:flex;justify-content:space-between;align-items:center;gap:20px;padding-block:24px}
+#cuarto nav{display:flex;gap:26px}#cuarto nav a{padding:10px 0}#cuarto nav a:hover{color:#93f5b5}
+.di{position:relative;width:min(400px,40vw);margin-top:clamp(20px,9vh,90px)}.di h1{font-size:clamp(36px,3.9vw,58px)}.di p{margin:18px 0 26px;font-size:18px;color:#d5eadb}
+.di .f{display:flex;flex-wrap:wrap;gap:12px}
+.luz{min-height:52px;padding:0 22px;border-radius:14px;background:#04100ab3;border:1.5px solid #6fae87}.luz:hover{border-color:#93f5b5}
+#dia,#lampOn{transition:opacity .9s}.noche #dia,.noche #lampOn{opacity:0}#brillo{opacity:.12;transition:opacity 1.2s .25s}.noche #brillo{opacity:1}
+#lamp{cursor:pointer}
+@keyframes b{50%{transform:translateY(-9px)}}.bob{animation:b 5s ease-in-out infinite}@keyframes f{to{transform:translateY(900px)}}.fall{animation:f 14s linear infinite}
+@keyframes s{0%,100%{opacity:.35}50%{opacity:1}}.sweep{animation:s 6s ease-in-out infinite}
+/* The night by the hour */
+#noche{padding-block:clamp(70px,9vw,130px);background:linear-gradient(#04100a,#0a2417 30%,#071a11)}
+.h{display:grid;grid-template-columns:150px minmax(0,1fr) minmax(0,1.15fr);gap:20px 48px;align-items:start;padding-block:54px;border-top:1px solid #2a5a40}
+.h:first-of-type{margin-top:50px}.h time{font-size:clamp(38px,4vw,52px);font-weight:700;letter-spacing:-.03em;color:#93f5b5;align-self:start;line-height:1}
+.h p{margin-top:10px;color:#b9d2c3;max-width:42ch}.fig{border-radius:20px;overflow:hidden;background:#0f3222;aspect-ratio:16/8.6;position:relative}.fig svg{display:block;width:100%;height:100%}
+.src{list-style:none;margin:0;padding:18px 22px;height:100%;display:flex;flex-direction:column;justify-content:space-evenly}.src li{display:flex;gap:14px;align-items:center;font-size:16px;color:#9dbbaa}.src b{width:56px;color:inherit}.src li:first-child{background:#93f5b5;color:#052013;border-radius:12px;padding:13px 14px;margin-inline:-8px;font-weight:700}.src span{flex:1}
+.sub{position:absolute;inset:auto 0 0;padding:44px 16px 18px;text-align:center;background:linear-gradient(#0000,#020a06e6);font-size:clamp(15px,1.7vw,20px);line-height:1.3}.sub i{display:block;font-style:normal;color:#93f5b5}.sub{color:#fff}
+/* Devices */
+#casa{background:#93f5b5;color:#052013;padding-block:clamp(60px,8vw,110px)}#casa .g{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:26px;margin-top:46px}#casa svg{height:74px;width:100px;display:block;margin-bottom:16px}
+#precio{padding-block:clamp(60px,8vw,110px)}.pl{display:grid;gap:0;margin-top:36px}.pl div{display:grid;grid-template-columns:170px 210px minmax(0,1fr);gap:8px 30px;align-items:baseline;padding-block:26px;border-top:1px solid #2a5a40}.pl b{font-size:clamp(34px,4vw,50px);line-height:1;letter-spacing:-.03em}.pl div:nth-child(2) b{color:#93f5b5}.pl small{font-size:16px;color:#a9c5b4;display:block;margin-top:6px;letter-spacing:0;font-weight:400;line-height:1.3}
+#dudas{padding-bottom:90px}details{border-top:1px solid #2a5a40}summary{padding:20px 0;font-size:21px;font-weight:500;cursor:pointer}details p{padding-bottom:22px;color:#b9d2c3;max-width:66ch}
+footer{border-top:1px solid #2a5a40;padding-block:30px;color:#a9c5b4;font-size:15px}footer .in{display:flex;flex-wrap:wrap;justify-content:space-between;gap:16px 40px;align-items:center}footer .logo{color:#e8f6ec}
+@media(max-width:820px){#cuarto nav a:not(:last-child){display:none}#cuarto{height:900px}#cuarto>svg{height:62%;top:auto;bottom:0}.di{width:auto;margin-top:16px}.h{grid-template-columns:minmax(0,1fr);gap:16px}#casa .g{grid-template-columns:1fr 1fr}.pl div{grid-template-columns:1fr 1fr}.pl p{grid-column:1/-1}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+</style></head><body><svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="mark" viewBox="0 0 60 64"><g stroke="currentColor" stroke-linecap="round" stroke-width="6.500"><path d="M4 5h2"/><path d="M4 14h17"/><path d="M4 23h32"/><path d="M4 32h49"/><path d="M4 41h32"/><path d="M4 50h17"/><path d="M4 59h2"/></g></symbol></svg>
+<section id="cuarto">
+<svg id="esc" viewBox="0 0 1600 900" preserveAspectRatio="xMaxYMax slice" role="img" aria-label="Un salón con dos personas en el sofá viendo la tele"></svg>
+<div class="in"><header><a class="logo" href="#cuarto"><svg><use href="#mark"/></svg>fosfo</a><nav><a href="#noche">Una noche</a><a href="#casa">Aparatos</a><a href="#precio">Precio</a></nav></header>
+<div class="di"><h1>El cine empieza cuando apagas la luz</h1><p>Fosfo junta lo que tú le conectes en un solo reproductor, sin anuncios.</p><div class="f"><a class="btn" href="#casa">Elegir aparato</a><button class="luz" id="luz" type="button">Apagar la luz</button></div></div></div>
+</section>
+<section id="noche"><div class="in"><h2>Una noche de cine con Fosfo</h2><div id="horas"></div></div></section>
+<section id="casa"><div class="in"><h2>Ponlo donde se apague la luz</h2><div class="g" id="ap"></div></div></section>
+<section id="precio"><div class="in"><h2>Fosfo es gratis y lo será siempre</h2><div class="pl">
+<div><h3>Fosfo</h3><b>0 €<small>para siempre</small></b><p>Addons y plugins. Todas las calidades, sin anuncios. Cada perfil con su propio historial.</p></div>
+<div><h3>Plus</h3><b>2,99 €<small>al mes, o 24 € al año</small></b><p>Todo sincronizado fuera de casa, con tus claves cifradas, y ver a la vez con otra persona.</p></div>
+<div><h3>Familia</h3><b>4,99 €<small>al mes, o 39 € al año</small></b><p>Lo de Plus para toda la casa: una cuenta para cada persona y un solo pago.</p></div></div></div></section>
+<section id="dudas"><div class="in"><h2 style="margin-bottom:30px">Antes de instalar</h2><details open><summary>¿Trae películas?</summary><p>No. Fosfo es un reproductor: tú añades los addons y servicios que quieras usar, y eres responsable de lo que ves con ellos.</p></details>
+<details><summary>¿Quién puede ver mis claves?</summary><p>Nadie más. Se guardan en el almacén seguro de tu aparato y no se entregan a los plugins.</p></details>
+<details><summary>¿Se puede ver el código?</summary><p>Sí, es software libre con licencia GPL-3.0.</p></details></div></section>
+<footer><div class="in"><a class="logo" href="#cuarto"><svg><use href="#mark"/></svg>fosfo</a><span>Prototipo: las películas son inventadas y aún no hay nada que descargar. Fosfo es un reproductor: no aloja ni vende contenido. Los addons y servicios que le conectes son de terceros, sin relación con Fosfo, y respondes de lo que añadas. Úsalo solo con contenido propio, libre o para el que tengas permiso. Para reclamar por derechos de autor, <a style="text-decoration:underline" href="https://github.com/xrndev/LumbraDesktop/issues">escríbenos</a>.</span></div></footer>
+<script>
+{const $=s=>document.querySelector(s);let uid=0;
+const rnd=(s=>()=>(s=(s*16807)%2147483647)/2147483647)(77);
+const stars=(n,h)=>Array.from({length:n},()=>`<circle cx="${rnd()*1600|0}" cy="${rnd()*h|0}" r="${(rnd()*1.8+.6).toFixed(1)}" opacity="${(rnd()*.7+.2).toFixed(2)}"/>`).join('');
+const pine=(x,y,s,c)=>`<path fill="${c}" d="M${x} ${y-s*3}l${s} ${s*1.3}h${-s*.4}l${s*.8} ${s*1.1}h${-s*.7}v${s*.6}h${-s*1.4}v${-s*.6}h${-s*.7}l${s*.8} ${-s*1.1}h${-s*.4}z"/>`;
+const wrap=(sky,body)=>{const i='g'+uid++;return `<svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><defs><linearGradient id="${i}" x2="0" y2="1">${sky.map(([o,c])=>`<stop offset="${o}" stop-color="${c}"/>`).join('')}</linearGradient><linearGradient id="${i}b"><stop stop-color="#d6ffe3" stop-opacity=".85"/><stop offset="1" stop-color="#93f5b5" stop-opacity="0"/></linearGradient><radialGradient id="${i}r"><stop stop-color="#d6ffe3"/><stop offset=".25" stop-color="#93f5b5" stop-opacity=".55"/><stop offset="1" stop-color="#93f5b5" stop-opacity="0"/></radialGradient></defs><rect width="1600" height="900" fill="url(#${i})"/>${body(i)}</svg>`};
+const FILMS=[
+ {n:'Faro Norte',d:6720,es:'Si el faro se apaga, nadie vuelve a casa.',en:'If the light goes out, nobody comes home.',
+  draw:()=>wrap([[0,'#04110b'],[.45,'#0c3122'],[.72,'#2f8a5f'],[.73,'#0b3323']],i=>`<g fill="#d6ffe3">${stars(90,480)}</g>
+  <path fill="#17553a" d="M0 655 170 590l150 40 190-75 210 70 160-30 170 60v45H0z"/>
+  <g class="sweep"><path fill="url(#${i}b)" d="M1180 260 1980 60v430L1180 278z"/></g>
+  <path fill="#0f4730" d="M0 650h1600v250H0z"/><path fill="#6fdc9a" opacity=".5" d="M1090 662h180l-20 9h-130zM1060 700h240l-40 8h-170zM1120 742h150l-30 8h-90z"/>
+  <g class="drift" fill="none" stroke="#3da273" stroke-width="4" opacity=".6"><path d="M-40 716q50-16 100 0t100 0 100 0 100 0M560 690q40-12 80 0t80 0 80 0M1380 730q45-14 90 0t90 0 90 0M260 790q60-18 120 0t120 0 120 0"/></g>
+  <g transform="translate(150 -62)"><g class="bob"><path fill="#03100a" d="M560 742h170l-30 44H596z"/><path fill="#8fe8b0" d="M640 610v122h-70z"/><path fill="#3c936a" d="M650 630v102h58z"/></g></g>
+  <path fill="#04150d" d="M880 900c30-90 90-120 150-170 60-45 100-52 160-50 90 0 150 45 220 80 80 40 150 60 190 70v70z"/><path fill="#1b5b3f" d="M1040 726c50-40 90-48 150-46 80 0 140 38 205 74-90-30-150-44-220-44-60 0-90 6-135 16z"/>
+  <path fill="#c9f7d8" d="M1138 330h84l26 362h-136z"/><path fill="#5fae83" d="M1190 330h32l26 362h-46z"/><path fill="#12452f" d="M1133 400h94l6 74h-105zM1122 556h116l5 72h-126z"/><path fill="#0a2c1e" d="M1190 400h37l6 74h-38zM1196 556h42l5 72h-43z"/>
+  <path fill="#04150d" d="M1120 316h120v16h-120z"/><path fill="#3c936a" d="M1140 228h80l-40-44z"/><path fill="#1d6a47" d="M1180 184l40 44h-40z"/><path fill="#eafff1" d="M1150 226h60v90h-60z"/><path stroke="#04150d" stroke-width="5" d="M1170 226v90M1190 226v90"/><circle cx="1180" cy="268" r="190" fill="url(#${i}r)"/>
+  <path fill="#0a2c1e" d="M1262 640h120v72h-120z"/><path fill="#04150d" d="m1248 642 74-48 74 48z"/><path fill="#c9ffd9" d="M1290 662h26v26h-26zM1334 662h26v26h-26z"/>`)},
+ {n:'Órbita baja',d:7980,es:'Aquí arriba amanece dieciséis veces al día.',en:'Up here the sun rises sixteen times a day.',
+  draw:()=>wrap([[0,'#020906'],[1,'#082417']],i=>`<g fill="#d6ffe3">${stars(170,860)}</g>
+  <circle cx="1080" cy="560" r="620" fill="url(#${i}r)" opacity=".5"/><circle cx="1000" cy="1580" r="1010" fill="#9ffabf"/><circle cx="994" cy="1592" r="1010" fill="#1d6a47"/><circle cx="970" cy="1630" r="1010" fill="#0a2f1f"/>
+  <g fill="#14482f"><path d="M620 760q120-60 250-20t210-20q-60 70-190 70t-270-30zM1180 720q120 10 230 90l-120 10q-80-60-110-100zM420 860q90-40 200-10l-60 50H400z"/></g>
+  <g class="bob"><g transform="rotate(-14 1180 380)"><path fill="#17553a" d="M880 340h200v84H880zM1290 340h200v84h-200z"/><path stroke="#93f5b5" stroke-width="3" d="M880 382h200M930 340v84M980 340v84M1030 340v84M1290 382h200M1340 340v84M1390 340v84M1440 340v84"/><path fill="#8fb8a0" d="M1080 374h210v16h-210z"/><path fill="#e3f9ea" d="M1130 290q55-44 110 0v190h-110z"/><path fill="#6aa585" d="M1190 270q30 0 50 20v190h-50z"/><path fill="#04110b" d="M1152 480h66l22 44h-110z"/><circle cx="1172" cy="342" r="21" fill="#04110b"/><circle cx="1172" cy="342" r="14" fill="#93f5b5"/></g></g>`)},
+ {n:'Telesilla 14',d:6060,es:'Tranquilo, siempre vuelve a arrancar.',en:'Relax, it always starts again.',
+  draw:()=>wrap([[0,'#061a11'],[.6,'#1f6b49'],[1,'#7fe0a4']],i=>`<g fill="#d6ffe3">${stars(50,300)}</g><circle cx="1330" cy="190" r="230" fill="url(#${i}r)"/><circle cx="1330" cy="190" r="50" fill="#eafff1"/>
+  <path fill="#2f8a5f" d="m300 700 330-330 150 130 210-250 260 270 150-120 260 300v200H300z"/><path fill="#c9f7d8" d="m630 370-90 90 62-14 30 40 44-32 40 6zM990 250l-112 134 72-24 40 54 50-46 60 30z"/>
+  <path fill="#17553a" d="M0 700 250 560l260 130 330-150 330 170 430-160v350H0z"/><path fill="#d8fbe4" d="M0 860q360-150 800-60t800-90v190H0z"/><path fill="#8fcfa9" d="M700 900q400-110 900-120v120z"/>
+  ${[[90,850,34],[190,835,24],[860,838,30],[1500,790,44],[1400,800,28],[960,830,20]].map(p=>pine(...p,'#0a2f1f')).join('')}
+  <path stroke="#04150d" stroke-width="5" d="M0 806 1600 230"/><path fill="#04150d" d="M758 520h18v300h-18zM720 520h94v12h-94z"/>
+  <g class="ride"><path stroke="#04150d" stroke-width="7" fill="none" d="M1180 381v118M1096 499h168M1100 499v92h160v-92"/><path fill="#0a2c1e" d="M1092 585h176v14h-176z"/><path fill="#93f5b5" d="M1122 528q24-14 46 0v60h-46z"/><circle cx="1145" cy="504" r="17" fill="#e3f9ea"/><path fill="#e3f9ea" d="M1194 528q24-14 46 0v60h-46z"/><circle cx="1217" cy="504" r="17" fill="#17553a"/><path stroke="#04150d" stroke-width="11" d="M1134 592v50M1156 592v50M1206 592v50M1228 592v50"/><path stroke="#04150d" stroke-width="6" stroke-linecap="round" d="M1108 646h70M1180 646h70"/></g>
+  <g class="fall" fill="#f0fff5">${stars(60,900)}<g transform="translate(0 -900)">${stars(60,900)}</g></g>`)},
+ {n:'Invierno a nado',d:5880,es:'El frío se pasa. Las ganas, no.',en:'The cold wears off. The urge does not.',
+  draw:()=>wrap([[0,'#04130c'],[.5,'#17553a'],[1,'#0a2f1f']],i=>`<g fill="#d6ffe3">${stars(60,280)}</g><circle cx="1180" cy="330" r="420" fill="url(#${i}r)" opacity=".8"/><circle cx="1180" cy="330" r="112" fill="#c9ffd9"/>
+  <path fill="#1d6a47" d="m0 500 220-170 200 120 240-210 230 220 160-70 200 110 160-80 190 110v60H0z"/><path fill="#0c3a27" d="M0 540q300-70 640-20t960-20v80H0z"/>${Array.from({length:22},(_,k)=>pine(20+k*74,552-(k%3)*7,13+(k*7%9),'#062015')).join('')}
+  <path fill="#0f4730" d="M0 552h1600v348H0z"/><g fill="#93f5b5" opacity=".6"><path d="M1090 566h180l-14 9h-152zM1050 598h250l-30 9h-190zM1100 634h170l-20 9h-130zM1030 850h300l-40 10h-220z"/></g>
+  <g class="bob"><path fill="none" stroke="#d6ffe3" stroke-width="5" opacity=".75" d="M1500 700q-160 34-300 32M1500 790q-170-10-300-32"/><ellipse cx="1180" cy="752" rx="112" ry="17" fill="#d6ffe3" opacity=".8"/><path fill="#7cc79a" d="M1200 752q70-46 150-4z"/><path fill="#d9b9a0" d="M1140 752q-10-64 36-66 44 0 40 66z"/><path fill="#04150d" d="M1136 712q4-44 42-44t42 42q-40-10-84 2z"/><path fill="none" stroke="#d9b9a0" stroke-width="21" stroke-linecap="round" stroke-linejoin="round" d="m1226 744 34-86-92-46"/></g>
+  <g class="drift" fill="none" stroke="#2f8a5f" stroke-width="4"><path d="M100 680q50-16 100 0t100 0 100 0M480 780q60-18 120 0t120 0 120 0M1320 840q45-14 90 0t90 0 90 0"/></g>`)}
+];
+const art=(n,x,y,w,h)=>FILMS[n].draw().replace('<svg ',`<svg x="${x}" y="${y}" width="${w}" height="${h}" `);
+const head=(x,c,l)=>`<path fill="${c}" d="M${x-78} 900q-6-150 78-158 84 8 78 158z"/><circle cx="${x}" cy="694" r="50" fill="${c}"/><path fill="none" stroke="${l}" stroke-width="5" stroke-linecap="round" d="M${x-46} 676a50 50 0 0 1 92 0M${x-62} 776q18-28 44-32M${x+62} 776q-18-28-44-32"/>`;
+$('#esc').innerHTML=`<defs><radialGradient id="lz"><stop stop-color="#93f5b5" stop-opacity=".75"/><stop offset="1" stop-color="#93f5b5" stop-opacity="0"/></radialGradient><radialGradient id="lm"><stop stop-color="#f3ffd9" stop-opacity=".9"/><stop offset="1" stop-color="#dfffd0" stop-opacity="0"/></radialGradient><linearGradient id="pd" x2="0" y2="1"><stop stop-color="#2d6a4b"/><stop offset="1" stop-color="#1f5139"/></linearGradient></defs>
+<path fill="#061810" d="M0 0h1600v760H0z"/><path fill="#030c07" d="M0 760h1600v140H0z"/>
+<g id="dia"><path fill="url(#pd)" d="M0 0h1600v760H0z"/><path fill="#12382650" d="M0 0h1600v760H0z"/><path fill="#173f2c" d="M0 760h1600v140H0z"/><path fill="#0f2e1f" d="M0 744h1600v16H0z"/></g>
+<ellipse id="brillo" cx="1010" cy="420" rx="820" ry="560" fill="url(#lz)"/>
+<g transform="translate(173 114) scale(.85)"><path fill="#03100a" d="M690 196h640v372H690z"/><g id="tele"></g><path fill="#0b2a1b" d="M640 640h740v34H640z"/><path fill="#04130c" d="M640 674h740v72H640z"/><path stroke="#154a30" stroke-width="3" d="M886 674v72M1134 674v72"/><path fill="#04130c" d="M960 568h100v72H960z"/></g>
+<g id="lamp" role="button" aria-label="Lámpara"><circle id="lampOn" cx="1484" cy="352" r="330" fill="url(#lm)"/><path fill="#04130c" d="M1478 390h12v390h-12zM1436 780h96v14h-96z"/><path fill="#cfeccb" d="M1440 300h88l34 100h-156z"/><path fill="#8dbb98" d="M1500 300h28l34 100h-46z"/><path stroke="#04130c" stroke-width="3" d="M1520 400v44"/></g>
+<g transform="translate(173 114) scale(.85)"><path fill="#0a2b1c" d="M560 610h64l-10 136h-44z"/><path fill="#1b5b3c" d="M592 616q-70-90-52-180 50 60 52 180zM592 616q70-100 42-206-52 76-42 206zM592 616q-6-130 6-244 32 110-6 244z"/><path fill="none" stroke="#4fa877" stroke-width="3" d="M594 600q-4-120 4-200"/></g>
+<g transform="translate(173 135) scale(.85)"><path fill="#020906" d="M690 900V800q0-34 40-34h560q40 0 40 34v100z"/>${head(930,'#061a11','#7fdca0')}${head(1100,'#04130c','#7fdca0')}<path fill="#03100a" d="M640 900v-66q0-36 44-36t46 36v66zM1290 900v-66q0-36 46-36t44 36v66zM720 850h580v50H720z"/><path fill="none" stroke="#3f8d62" stroke-width="4" stroke-linecap="round" d="M654 816q12-14 32-14M1302 812q14-14 34-10M740 850h540"/></g>`;
+const enc=()=>$('#esc').setAttribute('viewBox',innerWidth<=820?'500 60 1100 840':'0 0 1600 900');enc();addEventListener('resize',enc);
+let n=0;const tele=()=>{$('#tele').innerHTML=art(n,704,210,612,344)};tele();
+if(!matchMedia('(prefers-reduced-motion:reduce)').matches)setInterval(()=>{if(!document.hidden){n=(n+1)%4;tele()}},9000);
+let off=true;const luz=()=>{$('#cuarto').classList.toggle('noche',off);$('#luz').textContent=off?'Encender la luz':'Apagar la luz'};luz();$('#luz').onclick=$('#lamp').onclick=()=>{off=!off;luz()};
+const fig=(f,x='')=>`<div class="fig">${FILMS[f].draw()}${x}</div>`;
+$('#horas').innerHTML=[
+['21:40','El móvil hace de mando','Escribe el título desde el sofá y se busca en la tele. Nada de ir letra por letra con las flechas.',`<div class="fig"><svg viewBox="0 0 640 344"><path fill="#17553a" d="M0 0h640v344H0z"/><path fill="#0f3d29" d="M0 262h640v82H0z"/><rect x="250" y="36" width="350" height="206" rx="8" fill="#03100a"/>${art(3,260,46,330,186)}<rect x="284" y="66" width="190" height="34" rx="17" fill="#04110bd9"/><text x="304" y="89" fill="#e8f6ec" font-size="18">Invierno a na|</text><path fill="#03100a" d="M380 242h90v20h-90z"/><rect x="58" y="76" width="146" height="268" rx="20" fill="#03100a" stroke="#5fae83" stroke-width="4"/><circle cx="131" cy="164" r="50" fill="#1d6a47"/><circle cx="131" cy="164" r="18" fill="#93f5b5"/><rect x="78" y="236" width="106" height="30" rx="15" fill="#eafff1"/><text x="90" y="257" font-size="15" fill="#052013">Invierno a na</text><g fill="#93f5b5">${Array.from({length:15},(_,k)=>`<rect x="${78+k%5*22}" y="${278+(k/5|0)*20}" width="18" height="15" rx="4"/>`).join('')}</g></svg></div>`],
+['21:42','Sale la fuente buena','Fosfo lee el nombre de cada fuente, reconoce el idioma y pone arriba la que mejor te va. El castellano y el latino nunca se mezclan.','<div class="fig"><ul class="src"><li><b>4K</b><span>Castellano</span>18,4 GB</li><li><b>1080p</b><span>Castellano</span>6,1 GB</li><li><b>1080p</b><span>Español sin aclarar</span>4,4 GB</li><li><b>4K</b><span>Inglés</span>16,9 GB</li></ul></div>'],
+['22:15','Dos subtítulos a la vez','Uno en tu idioma y otro en el que estás aprendiendo. Si van tarde, se ajustan solos al audio de la película.',fig(3,`<div class="sub"><i>${FILMS[3].en}</i>${FILMS[3].es}</div>`)],
+['23:05','Sigues en la cama','Pasa la película al móvil por el mismo segundo y deja la tele libre.',`<div class="fig"><svg viewBox="0 0 640 344"><path fill="#0a2b1c" d="M0 0h640v344H0z"/><circle cx="330" cy="150" r="250" fill="#1d6a47" opacity=".5"/><path fill="#e3f9ea" d="M20 180q120-60 210 10v110H20z"/><path fill="#a9d6ba" d="M150 172q50 0 80 18v110h-60z"/><path fill="#17553a" d="M0 262q180-46 330-10t310-16v108H0z"/><path fill="#0f3d29" d="M0 306q220-40 640-20v58H0z"/><rect x="226" y="54" width="330" height="164" rx="20" fill="#020906" stroke="#5fae83" stroke-width="4"/>${art(3,240,66,302,140)}<rect x="262" y="186" width="258" height="5" rx="2" fill="#ffffff55"/><rect x="262" y="186" width="150" height="5" rx="2" fill="#93f5b5"/><path fill="#c98f6d" d="M526 246q-8-66 16-92 24-8 28 14v90z"/></svg></div>`]
+].map(([h,t,p,f])=>`<div class="h"><time>${h}</time><div><h3>${t}</h3><p>${p}</p></div>${f}</div>`).join('');
+const L='<svg viewBox="0 0 100 74" fill="none" stroke="#052013" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">';
+$('#ap').innerHTML=[['Android TV','A medias, en la portada de la tele',L+'<path fill="#052013" d="M6 6h88v50H6z"/><path d="M34 69h32M20 44 40 24"/><path stroke="#93f5b5" d="M20 42 38 24"/></svg>'],['Fire TV','También en los Stick de 32 bits',L+'<path fill="#052013" d="M6 22h60v28H6z"/><path d="M66 28h24v16H66"/></svg>'],['Android','Con descargas para ver sin conexión',L+'<path fill="#052013" d="M28 4h40v66H28z"/><path stroke="#93f5b5" d="M42 60h12"/></svg>'],['Windows','Un instalador con todo dentro',L+'<path fill="#052013" d="M16 8h68v44H16z"/><path d="M4 66h92"/></svg>'],['Linux y Mac','En pruebas',L+'<path fill="#052013" d="M8 8h84v58H8z"/><path stroke="#93f5b5" d="m24 26 12 11-12 11M46 50h22"/></svg>']].map(([a,b,s])=>`<div>${s}<h3>${a}</h3><p>${b}</p></div>`).join('');
+}</script></body></html>

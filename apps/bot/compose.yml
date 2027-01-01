@@ -1,0 +1,16 @@
+# On the server, next to a .env with BOT_TOKEN, and BOT_RELEASED=1 once there are downloads. It opens no ports.
+name: fosfo-bot
+services:
+  bot:
+    image: fosfo-bot
+    logging: { driver: json-file, options: { max-size: "2m", max-file: "2" } }
+    container_name: fosfo-bot
+    restart: unless-stopped
+    env_file: .env
+    volumes: ["data:/data"]
+    mem_limit: 64m
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+volumes:
+  data:

@@ -1,0 +1,27 @@
+/*
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+  Strict-Transport-Security: max-age=31536000
+/account
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src https://account.fosfo.tv; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+/account.html
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src https://account.fosfo.tv; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+/legal
+  X-Robots-Tag: noindex, noarchive
+/legal.html
+  X-Robots-Tag: noindex, noarchive
+/terms
+  X-Robots-Tag: noindex, noarchive
+/terms.html
+  X-Robots-Tag: noindex, noarchive
+/privacy
+  X-Robots-Tag: noindex, noarchive
+/privacy.html
+  X-Robots-Tag: noindex, noarchive
+/common.js
+  X-Robots-Tag: noindex, noarchive
+/owner.js
+  X-Robots-Tag: noindex, noarchive

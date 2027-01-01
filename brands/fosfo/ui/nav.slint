@@ -1,0 +1,76 @@
+import { Theme, Icons } from "theme.slint";
+import { Icon } from "widgets.slint";
+import { Logo } from "logo.slint";
+import { Page, Ui, Catalog } from "backend.slint";
+
+// Fosfo's menu: at the top, over the cover. With the keyboard or remote it is reached by going up from the first row or with the left arrow.
+export component NavBar inherits Rectangle {
+    property <bool> open: Ui.nav;
+    // A kids profile does not see Add-ons or Settings. Those marked `small` go on the right, with just their icon.
+    property <[{icon: string, label: string, page: Page, small: bool}]> items: Ui.kids ? [
+        { icon: Icons.home, label: @tr("Home"), page: Page.home, small: false },
+        { icon: Icons.explore, label: @tr("Explore"), page: Page.browse, small: false },
+        { icon: Icons.search, label: @tr("Search"), page: Page.search, small: false },
+        { icon: Icons.library, label: @tr("Library"), page: Page.library, small: false },
+        { icon: Icons.download, label: @tr("Downloads"), page: Page.downloads, small: false },
+        { icon: Icons.profile, label: @tr("Profiles"), page: Page.profiles, small: true },
+    ] : [
+        { icon: Icons.home, label: @tr("Home"), page: Page.home, small: false },
+        { icon: Icons.explore, label: @tr("Explore"), page: Page.browse, small: false },
+        { icon: Icons.search, label: @tr("Search"), page: Page.search, small: false },
+        { icon: Icons.live, label: @tr("TV"), page: Page.tv, small: false },
+        { icon: Icons.library, label: @tr("Library"), page: Page.library, small: false },
+        { icon: Icons.download, label: @tr("Downloads"), page: Page.downloads, small: false },
+        { icon: Icons.addons, label: @tr("Addons"), page: Page.addons, small: false },
+        { icon: Icons.settings, label: @tr("Settings"), page: Page.settings, small: true },
+        { icon: Icons.profile, label: @tr("Profiles"), page: Page.profiles, small: true },
+    ];
+    property <int> pick;
+    // If the names do not fit, only the open screen's is shown.
+    property <bool> tight: root.width < 1080px;
+    x: 0; y: 0; height: Theme.top;
+    background: Ui.page == Page.home ? transparent : Theme.bg;
+    changed open => { if (self.open) { scope.focus(); } }
+    if Ui.page == Page.home && !Catalog.shaded: Rectangle { height: Theme.menu-shade; y: 0; background: @linear-gradient(180deg, Theme.bg.with-alpha(0.9) 0%, Theme.clear 100%); }
+    // The image of a title's details starts below the menu: that way the cut is not seen.
+    if Ui.page == Page.details || Ui.page == Page.sources: Rectangle { y: root.height; height: 24px; background: @linear-gradient(180deg, Theme.bg 0%, Theme.clear 100%); }
+    scope := FocusScope {
+        width: 0px; height: 0px;
+        accessible-role: groupbox; accessible-label: root.items[root.pick].label; accessible-live-region: polite;
+        key-pressed(e) => {
+            if (e.text == Key.LeftArrow) { root.pick = max(0, root.pick - 1); return accept; }
+            if (e.text == Key.RightArrow) { root.pick = min(root.items.length - 1, root.pick + 1); return accept; }
+            if (e.text == Key.DownArrow || e.text == Key.Escape || e.text == Key.Back) { Ui.nav = false; return accept; }
+            if (e.text == Key.UpArrow) { return accept; }
+            if (e.text == Key.Return && root.pick < root.items.length) { Ui.nav = false; Ui.go(root.items[root.pick].page); return accept; }
+            reject
+        }
+    }
+    Logo { x: Theme.gutter; height: 27px; }
+    Text { x: Theme.gutter + 37px; text: "fosfo"; font-family: Theme.display; font-size: 27px; font-weight: 700; letter-spacing: -1px; color: Theme.text; }
+    row := HorizontalLayout {
+        x: Theme.gutter + 150px; width: root.width - self.x - Theme.gutter + 12px; height: 44px; y: (root.height - self.height) / 2; spacing: 4px;
+        for item[i] in root.items: Rectangle {
+            property <bool> here: Ui.page == item.page || (Ui.page == Page.calendar && item.page == Page.library);
+            property <bool> on: Ui.nav && root.pick == i;
+            property <bool> named: !item.small && (!root.tight || self.here || self.on);
+            // The first one on the right takes the leftover space.
+            property <length> push: item.small && !root.items[i - 1].small ? 1px : 0px;
+            horizontal-stretch: self.push > 0px ? 1 : 0;
+            min-width: named ? word.preferred-width + 34px : 46px;
+            init => { if (self.here) { root.pick = i; } }
+            changed here => { if (self.here) { root.pick = i; } }
+            accessible-role: button; accessible-label: item.label;
+            accessible-action-default => { Ui.go(item.page); }
+            Rectangle {
+                x: parent.width - self.width; width: named ? parent.width : 46px; border-radius: 22px;
+                background: here ? Theme.ember : on ? Theme.raised : nt.has-hover ? #ffffff1a : transparent;
+                border-width: on ? 2px : 0px; border-color: here ? Theme.text : Theme.ember;
+                animate background { duration: Theme.quick; }
+                word := Text { visible: named; text: item.label; font-size: 15px; font-weight: 600; color: here ? Theme.on-accent : Theme.text; }
+                if !named: Icon { path: item.icon; width: 21px; tint: here ? Theme.on-accent : Theme.text; }
+                nt := TouchArea { mouse-cursor: pointer; clicked => { Ui.nav = false; Ui.go(item.page); } }
+            }
+        }
+    }
+}

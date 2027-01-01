@@ -1,0 +1,60 @@
+import { Theme, Icons } from "theme.slint";
+import { Icon } from "widgets.slint";
+import { Page, Ui } from "backend.slint";
+
+// Menu for the desktop and TVs.
+export component NavBar inherits Rectangle {
+    property <bool> open: Ui.nav;
+    // A kids profile does not see Add-ons or Settings.
+    property <[{icon: string, label: string, page: Page}]> items: Ui.kids ? [
+        { icon: Icons.home, label: @tr("Home"), page: Page.home },
+        { icon: Icons.explore, label: @tr("Explore"), page: Page.browse },
+        { icon: Icons.search, label: @tr("Search"), page: Page.search },
+        { icon: Icons.library, label: @tr("Library"), page: Page.library },
+        { icon: Icons.download, label: @tr("Downloads"), page: Page.downloads },
+        { icon: Icons.profile, label: @tr("Profiles"), page: Page.profiles },
+    ] : [
+        { icon: Icons.home, label: @tr("Home"), page: Page.home },
+        { icon: Icons.explore, label: @tr("Explore"), page: Page.browse },
+        { icon: Icons.search, label: @tr("Search"), page: Page.search },
+        { icon: Icons.live, label: @tr("TV"), page: Page.tv },
+        { icon: Icons.library, label: @tr("Library"), page: Page.library },
+        { icon: Icons.download, label: @tr("Downloads"), page: Page.downloads },
+        { icon: Icons.addons, label: @tr("Addons"), page: Page.addons },
+        { icon: Icons.settings, label: @tr("Settings"), page: Page.settings },
+        { icon: Icons.profile, label: @tr("Profiles"), page: Page.profiles },
+    ];
+    property <int> pick;
+    // In short windows the buttons are closer together.
+    property <length> step: min(66px, (root.height - 96px) / 9);
+    // On a phone in landscape only the icons fit.
+    property <bool> compact: root.step < 50px;
+    x: 0; width: Theme.nav;
+    background: Theme.bg;
+    changed open => { if (self.open) { scope.focus(); } }
+    scope := FocusScope {
+        width: 0px; height: 0px;
+        accessible-role: groupbox; accessible-label: root.items[root.pick].label; accessible-live-region: polite;
+        key-pressed(e) => {
+            if (e.text == Key.UpArrow) { root.pick = max(0, root.pick - 1); return accept; }
+            if (e.text == Key.DownArrow) { root.pick = min(root.items.length - 1, root.pick + 1); return accept; }
+            if (e.text == Key.RightArrow || e.text == Key.Escape) { Ui.nav = false; return accept; }
+            if (e.text == Key.Return && root.pick < root.items.length) { Ui.nav = false; Ui.go(root.items[root.pick].page); return accept; }
+            reject
+        }
+    }
+    Rectangle { y: 30px; width: 36px; height: 36px; border-radius: 12px; background: Theme.accent; Icon { path: Icons.play; width: 18px; tint: Theme.on-accent; } }
+    for item[i] in items: Rectangle {
+        x: 10px; y: 88px + i * root.step; width: parent.width - 20px; height: root.step - 2px; border-radius: 16px;
+        property <bool> here: Ui.page == item.page || (Ui.page == Page.calendar && item.page == Page.library);
+        init => { if (self.here) { root.pick = i; } }
+        changed here => { if (self.here) { root.pick = i; } }
+        accessible-role: button; accessible-label: item.label;
+        accessible-action-default => { Ui.go(item.page); }
+        background: Ui.nav && root.pick == i ? Theme.raised : nt.has-hover ? Theme.surface : transparent;
+        border-width: Ui.nav && root.pick == i ? 2px : 0px; border-color: Theme.ember;
+        Icon { y: root.compact ? (parent.height - self.height) / 2 : (root.step - 44px) / 2; path: item.icon; tint: here ? Theme.ember : Theme.muted; }
+        if !root.compact: Text { y: (root.step - 44px) / 2 + 29px; text: item.label; width: parent.width; horizontal-alignment: center; overflow: elide; color: here ? Theme.text : Theme.muted; font-size: 11px; font-weight: 600; }
+        nt := TouchArea { mouse-cursor: pointer; clicked => { Ui.nav = false; Ui.go(item.page); } }
+    }
+}

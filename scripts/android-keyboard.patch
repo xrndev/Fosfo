@@ -1,0 +1,153 @@
+Lets full screen keyboards (Fire TV) show what is being typed, and keeps the keyboard open while its own dialogs are on top. scripts/android.sh applies it to i-slint-backend-android-activity.
+--- a/java/SlintAndroidJavaHelper.java
++++ b/java/SlintAndroidJavaHelper.java
+@@ -24,6 +24,7 @@
+ import android.util.Log;
+ import android.view.ActionMode;
+ import android.view.Gravity;
++import android.view.KeyEvent;
+ import android.view.Menu;
+ import android.view.MenuItem;
+ import android.view.MotionEvent;
+@@ -35,6 +36,8 @@
+ import android.view.WindowMetrics;
+ import android.view.inputmethod.BaseInputConnection;
+ import android.view.inputmethod.EditorInfo;
++import android.view.inputmethod.ExtractedText;
++import android.view.inputmethod.ExtractedTextRequest;
+ import android.view.inputmethod.InputConnection;
+ import android.view.inputmethod.InputMethodManager;
+ import android.widget.FrameLayout;
+@@ -143,6 +146,8 @@
+     private boolean mPending = false;
+     private boolean mHasPreedit = false;
+     private SlintEditable mEditable;
++    // Lumbra: the keyboard that asked to be told about the text, or -1.
++    private int mExtractToken = -1;
+ 
+     private InputHandle mCursorHandle;
+     private InputHandle mLeftHandle;
+@@ -184,6 +189,7 @@
+             int composingEnd = BaseInputConnection.getComposingSpanEnd(this);
+             mHasPreedit = composingStart != composingEnd;
+             SlintAndroidJavaHelper.updateText(mText, mCursorPosition, mAnchorPosition, composingStart, composingEnd);
++            sendExtractedText();
+         }
+ 
+         public void updateSelection() {
+@@ -207,6 +213,7 @@
+             }
+             getContext().getSystemService(InputMethodManager.class).updateSelection(SlintInputView.this,
+                     cursorPosition, anchorPosition, composingStart, composingEnd);
++            sendExtractedText();
+         }
+     }
+ 
+@@ -217,6 +224,27 @@
+         mEditable = new SlintEditable();
+     }
+ 
++    // Lumbra: full screen keyboards, such as the one on Fire TV, show the text themselves and ask for it here.
++    private ExtractedText extractedText() {
++        ExtractedText text = new ExtractedText();
++        text.text = mEditable.toString();
++        text.partialStartOffset = -1;
++        text.partialEndOffset = -1;
++        text.selectionStart = Math.max(0, Selection.getSelectionStart(mEditable));
++        text.selectionEnd = Math.max(0, Selection.getSelectionEnd(mEditable));
++        if ((mInputType & EditorInfo.TYPE_TEXT_FLAG_MULTI_LINE) == 0) {
++            text.flags = ExtractedText.FLAG_SINGLE_LINE;
++        }
++        return text;
++    }
++
++    private void sendExtractedText() {
++        if (mExtractToken != -1) {
++            getContext().getSystemService(InputMethodManager.class)
++                    .updateExtractedText(this, mExtractToken, extractedText());
++        }
++    }
++
+     @Override
+     public boolean onCheckIsTextEditor() {
+         return true;
+@@ -228,8 +256,27 @@
+         outAttrs.imeOptions = EditorInfo.IME_FLAG_NO_EXTRACT_UI;
+         outAttrs.initialSelStart = mCursorPosition;
+         outAttrs.initialSelEnd = mAnchorPosition;
++        mExtractToken = -1;
+         return new BaseInputConnection(this, true) {
+             @Override
++            public ExtractedText getExtractedText(ExtractedTextRequest request, int flags) {
++                if (request != null && (flags & GET_EXTRACTED_TEXT_MONITOR) != 0) {
++                    mExtractToken = request.token;
++                }
++                return extractedText();
++            }
++
++            // Lumbra: "Previous" goes up a field; every action would press Enter otherwise.
++            @Override
++            public boolean performEditorAction(int action) {
++                if (action != EditorInfo.IME_ACTION_PREVIOUS) {
++                    return super.performEditorAction(action);
++                }
++                sendKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_UP));
++                return sendKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_UP));
++            }
++
++            @Override
+             public Editable getEditable() {
+                 return mEditable;
+             }
+@@ -296,6 +343,7 @@
+             }
+             getContext().getSystemService(InputMethodManager.class)
+                     .updateSelection(this, cursorPosition, anchorPosition, preeditStart, preeditEnd);
++            sendExtractedText();
+         }
+     }
+ 
+--- a/androidwindowadapter.rs
++++ b/androidwindowadapter.rs
+@@ -31,6 +31,11 @@
+     position: LogicalPosition,
+ }
+ 
++std::thread_local! {
++    // Lumbra: another window, such as the keyboard's own dialogs, is taking the focus.
++    static LEAVING: Cell<bool> = const { Cell::new(false) };
++}
++
+ pub struct AndroidWindowAdapter {
+     app: AndroidApp,
+     pub(crate) window: Window,
+@@ -144,6 +149,9 @@
+                     )
+                     .unwrap_or_else(|e| print_jni_error(&self.app, e));
+             }
++            // Lumbra: hiding the keyboard here would close the PIN that Fire TV shows to type from a phone.
++            // If it is another app, `Pause` hides it.
++            InputMethodRequest::Disable if LEAVING.get() => {}
+             InputMethodRequest::Disable => {
+                 self.java_helper
+                     .show_or_hide_soft_input(false)
+@@ -292,8 +300,18 @@
+                     .set_motion_preference(WindowInner::from_pub(&self.window).context());
+                 self.window.dispatch_event_with_result(WindowEvent::WindowActiveChanged(true))?;
+             }
++            // Lumbra: another app comes to the front; the keyboard would stay over it.
++            #[cfg(feature = "native-activity")]
++            PollEvent::Main(MainEvent::Pause) => self
++                .java_helper
++                .show_or_hide_soft_input(false)
++                .unwrap_or_else(|e| print_jni_error(&self.app, e)),
+             PollEvent::Main(MainEvent::LostFocus) => {
+-                self.window.dispatch_event_with_result(WindowEvent::WindowActiveChanged(false))?;
++                LEAVING.set(true);
++                let result =
++                    self.window.dispatch_event_with_result(WindowEvent::WindowActiveChanged(false));
++                LEAVING.set(false);
++                result?;
+             }
+             PollEvent::Main(MainEvent::ConfigChanged { .. }) => {
+                 let scale_factor =

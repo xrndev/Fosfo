@@ -1,0 +1,6 @@
+main{max-width:760px;padding-block:clamp(30px,6vw,70px) 90px}
+main h1{font-size:clamp(38px,5vw,56px);margin-bottom:12px}main h2{font-size:27px;margin:44px 0 12px}
+main p,main ul{margin:0 0 14px}main ul{padding-left:1.2em}main li{margin-bottom:9px}
+main a{color:#93f5b5;text-decoration:underline;text-underline-offset:3px}
+dl{display:grid;grid-template-columns:170px minmax(0,1fr);gap:8px 20px;margin:0}dt{color:#a9c5b4}dd{margin:0;overflow-wrap:anywhere}
+@media(max-width:560px){dl{grid-template-columns:minmax(0,1fr);gap:2px}dd{margin-bottom:12px}}

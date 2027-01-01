@@ -1,0 +1,11 @@
+// Publishes web/ at fosfo.tv: npx wrangler deploy
+{
+  "name": "fosfo-web",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  // Stops if web/owner.js is missing or half filled in.
+  "build": { "command": "node check-owner.mjs" },
+  "assets": { "directory": "./web" },
+  "routes": [{ "pattern": "fosfo.tv", "custom_domain": true }]
+}

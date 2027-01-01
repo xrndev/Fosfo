@@ -1,0 +1,62 @@
+export { Icons } from "icons.slint";
+
+// Colours, sizes and font. Each brand has its own (brands/<brand>/ui).
+export global Theme {
+    in property <bool> oled;
+    // More contrast between text and background.
+    in property <bool> contrast;
+    out property <color> bg: oled || contrast ? #000000 : #0b0a0c;
+    out property <color> clear: oled || contrast ? #00000000 : #0b0a0c00;
+    out property <color> surface: contrast ? #1c1a20 : oled ? #100e12 : #17151a;
+    out property <color> raised: contrast ? #4a4252 : #242027;
+    out property <color> text: contrast ? #ffffff : #f6f1ec;
+    out property <color> muted: contrast ? #ece6e1 : #a59c98;
+    out property <color> ember: contrast ? #ff9a66 : #ff7a3d;
+    out property <color> gold: contrast ? #ffd07a : #ffb454;
+    out property <color> on-accent: #1b0d06;
+    out property <brush> accent: @linear-gradient(100deg, #ff5f3d 0%, #ffb454 100%);
+    // Backgrounds of panels, notices and hovered rows.
+    out property <color> sheet: #1f1b22;
+    out property <color> dialog: #1b181e;
+    out property <color> well: #0f0d11;
+    out property <color> bar: #131115;
+    out property <color> hover: #252129;
+    out property <color> hover-row: #1e1b21;
+    out property <color> knob: #2c2730;
+    out property <color> veil: #141216f2;
+    out property <color> note: #0b0a0cd0;
+    // Long and secondary texts.
+    out property <color> body: #ddd5cf;
+    out property <color> soft: #d8d0ca;
+    out property <color> caption: #cfc6c0;
+    out property <color> faint: #c9c0bb;
+    // One colour per profile.
+    out property <[color]> people: [#ff7a3d, #4fb3ff, #7bd88f, #ff6fa3, #b48cff, #ffd166];
+    // Empty: the system font.
+    out property <string> font: "";
+    // Controlled with a remote: the movements are shorter.
+    in property <bool> brisk;
+    out property <duration> quick: brisk ? 110ms : 140ms;
+    out property <duration> smooth: brisk ? 190ms : 260ms;
+    // Height of the menu's shadow over the cover, for the homes that can carry the shadows in the image. 0: this one cannot.
+    out property <length> menu-shade: 0px;
+    // Place of the menu: at the side (nav) or at the top (top).
+    out property <length> nav: 84px;
+    out property <length> top: 0px;
+    // The cover passes under the menu.
+    out property <length> home-top: 0px;
+    // Bottom bar on phones.
+    out property <length> tabs: 64px;
+    out property <length> tabs-wide: 48px;
+    out property <length> card-radius: 14px;
+    out property <length> touch-radius: 12px;
+    out property <length> gutter: 40px;
+    out property <length> card-w: 164px;
+    out property <length> card-h: 246px;
+    out property <length> gap: 18px;
+}
+
+// Separate because Slint cannot expose curves to Rust.
+export global Motion {
+    out property <easing> ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+}
