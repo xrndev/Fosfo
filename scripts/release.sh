@@ -13,6 +13,8 @@ OUT=target/release-files; rm -rf "$OUT"; mkdir -p "$OUT"
 cp "target/installer/Fosfo-$VERSION-x64.exe" "$OUT/Fosfo-windows-x64.exe"
 cp "target/android/Fosfo-$VERSION-arm64-v8a.apk" "$OUT/Fosfo-android-arm64-v8a.apk"
 cp "target/android/Fosfo-$VERSION-armeabi-v7a.apk" "$OUT/Fosfo-tv-armeabi-v7a.apk"
-# As a draft until everything is uploaded: nobody finds it half done. Publishing creates the tag, and packages.yml adds Linux and macOS.
+# As a draft until everything is uploaded: nobody finds it half done. Publishing creates the tag.
 gh release create "v$VERSION" -R "$REPO" --target "$HEAD" --title "Fosfo $VERSION" --notes-file "$NOTES" --draft "$OUT"/*
 gh release edit "v$VERSION" -R "$REPO" --draft=false --latest
+# Adds Linux and macOS in about 20 minutes.
+gh workflow run packages.yml -R "$REPO" --ref "v$VERSION"

@@ -1,10 +1,9 @@
-# Linux and macOS packages. scripts/release.sh creates the version and its tag, and this adds them to it.
+# Linux and macOS packages. scripts/release.sh creates the version and starts this on its tag, which adds them to it.
 # By hand, or from a packages/… branch, they stay in the run itself. Those tested here have no account server: with it, the app asks to sign in first.
 name: Packages
 on:
   workflow_dispatch:
   push:
-    tags: ['v*']
     branches: ['packages/**']
 permissions:
   contents: read

@@ -1,4 +1,4 @@
-# On the server, next to a .env with BOT_TOKEN, and BOT_RELEASED=1 once there are downloads. It opens no ports.
+# On the server, next to a .env with BOT_TOKEN. It opens no ports.
 name: fosfo-bot
 services:
   bot:
@@ -7,6 +7,8 @@ services:
     container_name: fosfo-bot
     restart: unless-stopped
     env_file: .env
+    # There are downloads: /download and the code link show them.
+    environment: { BOT_RELEASED: "1" }
     volumes: ["data:/data"]
     mem_limit: 64m
     read_only: true
